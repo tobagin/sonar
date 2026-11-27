@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] - 2026-11-27
+
+### Changed
+- **Dependencies**: Refreshed the bundled ngrok binary to 3.39.13.
+- **Packaging**: Removed the redundant bundled `libsecret` Flatpak module to use `libsecret` 0.21.8.2 provided directly by the GNOME 51 runtime/SDK.
+- **CI**: Updated `actions/checkout` from v4 to v7 in the Flathub release workflow.
+
 ## [2.6.0] - 2026-10-01
 
 ### Changed

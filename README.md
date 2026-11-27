@@ -11,14 +11,15 @@ A modern desktop webhook inspector for developers.
 
 </div>
 
-## 🎉 Version 2.6.0 - Dependency & Platform Updates
+## 🎉 Version 2.6.1 - Dependency & Packaging Updates
 
-**Sonar 2.6.0** updates the runtime and bundled dependencies.
+**Sonar 2.6.1** refreshes bundled dependencies and streamlines Flatpak packaging.
 
-### 🆕 What's New in 2.6.0
+### 🆕 What's New in 2.6.1
 
-- **GNOME 51 Runtime**: Updated to the latest GNOME Platform/SDK.
-- **Refreshed Dependencies**: Updated libsecret to 0.21.8 and the bundled ngrok binary to 3.39.11.
+- **Refreshed ngrok**: Updated the bundled ngrok binary to 3.39.13.
+- **Streamlined Flatpak Build**: Removed the redundant `libsecret` module to use the GNOME 51 runtime's built-in `libsecret` 0.21.8.2.
+- **CI Maintenance**: Updated `actions/checkout` to v7 in the automated Flathub workflow.
 
 For detailed release notes and version history, see [CHANGELOG.md](CHANGELOG.md).
 
