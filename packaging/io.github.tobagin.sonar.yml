@@ -46,4 +46,4 @@ modules:
       - type: git
         url: https://github.com/tobagin/Sonar.git
         tag: v2.6.1
-        commit: TAG_COMMIT_PLACEHOLDER
+        commit: c8cb488801d1d45ed5a31a6b262ccf107d6f7df7
