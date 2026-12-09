@@ -10,11 +10,10 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
 
     Adw.PreferencesGroup {
       title: "Server Configuration";
-      description: "Configure local server settings";
 
       Adw.ActionRow {
         title: "Port";
-        subtitle: "Local port to listen on and forward (default: 8000)";
+        subtitle: "Listening port (default: 8000)";
 
         [suffix]
         SpinButton port_spin {
@@ -29,80 +28,108 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
     }
 
     Adw.PreferencesGroup {
-      title: "Ngrok Configuration";
-      description: "Configure your ngrok authentication token to enable tunnel features";
+      title: "Tunnel Provider";
 
-      Adw.ActionRow {
-        title: "Auth Token";
-        subtitle: "Get your token from ngrok.com dashboard";
+      Adw.ComboRow provider_combo_row {
+        title: "Active Provider";
+        subtitle: "Tunneling backend for local ports";
+
+        model: Gtk.StringList {
+          strings [
+            "Cloudflare",
+            "ngrok",
+            "Tailscale Funnel",
+            "Local / LAN Only",
+          ]
+        };
+      }
+
+      Adw.ActionRow configure_provider_row {
+        title: "Provider Configuration";
+        subtitle: "Authentication and provider options";
+        visible: false;
 
         [suffix]
-        Entry auth_token_entry {
-          placeholder-text: "Paste your ngrok auth token here";
-          input-purpose: password;
-          visibility: false;
-          hexpand: true;
+        Button configure_provider_button {
+          icon-name: "emblem-system-symbolic";
           valign: center;
+          tooltip-text: "Configure provider";
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.ActionRow provider_availability_row {
+        title: "Availability";
+        subtitle: "Hover for status details";
+
+        [suffix]
+        Label provider_status_label {
+          label: "Checking...";
+          halign: end;
+          valign: center;
+
+          styles [
+            "heading",
+          ]
         }
       }
 
       Adw.ActionRow {
-        [suffix]
-        Box {
-          orientation: horizontal;
-          spacing: 6;
-
-          Button save_token_button {
-            label: "Save Token";
-            sensitive: false;
-            valign: center;
-
-            styles [
-              "suggested-action"
-            ]
-          }
-
-          Button test_token_button {
-            label: "Test Connection";
-            sensitive: false;
-            valign: center;
-          }
-        }
-      }
-
-      Adw.ActionRow {
-        title: "Status";
+        title: "Provider Version";
+        subtitle: "Active provider CLI version";
 
         [suffix]
-        Label token_status_label {
-          label: "No token configured";
-          halign: start;
+        Label provider_version_label {
+          label: "Unknown";
+          valign: center;
         }
       }
     }
 
     Adw.PreferencesGroup {
-      title: "Information";
+      title: "Saved Tunnel Profiles";
 
-      Adw.ActionRow {
-        title: "Ngrok Version";
+      header-suffix: Button add_profile_button {
+        icon-name: "list-add-symbolic";
+        valign: center;
+        tooltip-text: "Add tunnel profile";
 
-        [suffix]
-        Label ngrok_version_label {
-          label: "Not installed";
-          halign: start;
-        }
+        styles [
+          "flat",
+        ]
+      };
+
+      ListBox tunnel_profiles_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
       }
+    }
 
-      Adw.ActionRow help_row {
-        title: "Get ngrok auth token";
-        subtitle: "Sign up at ngrok.com to get your free auth token";
-        activatable: true;
+    Adw.PreferencesGroup {
+      title: "Verification Profiles";
 
-        [suffix]
-        Image {
-          icon-name: "adw-external-link-symbolic";
-        }
+      header-suffix: Button sig_add_button {
+        icon-name: "list-add-symbolic";
+        valign: center;
+        tooltip-text: "Add signature profile";
+
+        styles [
+          "flat",
+        ]
+      };
+
+      ListBox sig_profiles_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
       }
     }
   }
@@ -113,11 +140,10 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
 
     Adw.PreferencesGroup {
       title: "Webhook Forwarding";
-      description: "Automatically forward incoming webhooks to external URLs";
 
       Adw.ActionRow {
-        title: "Enable Forwarding";
-        subtitle: "Forward all incoming webhooks to configured URLs";
+        title: "Forwarding";
+        subtitle: "Send matching webhooks to configured targets";
         activatable-widget: enable_forwarding_switch;
 
         [suffix]
@@ -127,37 +153,47 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
       }
     }
 
+    Adw.PreferencesGroup {
+      title: "Path-Based Routing Rules";
+
+      header-suffix: Button fwd_rule_add_button {
+        icon-name: "list-add-symbolic";
+        valign: center;
+        tooltip-text: "Add routing rule";
+
+        styles [
+          "flat",
+        ]
+      };
+
+      ListBox forward_rules_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+      }
+    }
+
     Adw.PreferencesGroup forwarding_urls_group {
-      title: "Forward URLs";
-      description: "Add URLs to forward webhooks to (one per line)";
+      title: "Default Forward URLs";
 
-      Adw.ActionRow {
-        [suffix]
-        Box {
-          orientation: vertical;
-          spacing: 6;
-          vexpand: true;
+      header-suffix: Button fwd_url_add_button {
+        icon-name: "list-add-symbolic";
+        valign: center;
+        tooltip-text: "Add default forward URL";
 
-          ScrolledWindow {
-            height-request: 150;
-            vexpand: true;
+        styles [
+          "flat",
+        ]
+      };
 
-            TextView forwarding_urls_textview {
-              monospace: true;
-              top-margin: 6;
-              bottom-margin: 6;
-              left-margin: 6;
-              right-margin: 6;
-            }
-          }
+      ListBox forward_urls_list {
+        selection-mode: none;
 
-          Label {
-            label: "Enter one URL per line (e.g., https://example.com/webhook)";
-            halign: start;
-
-            styles ["dim-label", "caption"]
-          }
-        }
+        styles [
+          "boxed-list",
+        ]
       }
     }
 
@@ -166,7 +202,7 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
 
       Adw.ActionRow {
         title: "Forward Method";
-        subtitle: "Preserve original HTTP method or use POST for all";
+        subtitle: "Keep original HTTP method instead of POST";
         activatable-widget: preserve_method_switch;
 
         [suffix]
@@ -178,13 +214,152 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
 
       Adw.ActionRow {
         title: "Forward Headers";
-        subtitle: "Include original request headers when forwarding";
+        subtitle: "Include original request headers";
         activatable-widget: forward_headers_switch;
 
         [suffix]
         Switch forward_headers_switch {
           valign: center;
           active: true;
+        }
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    title: "Desktop";
+    icon-name: "user-desktop-symbolic";
+
+    Adw.PreferencesGroup {
+      title: "Appearance";
+
+      Adw.ComboRow color_scheme_row {
+        title: "Color Scheme";
+        subtitle: "Apply theme to UI and syntax highlighting";
+
+        model: Gtk.StringList {
+          strings [
+            "System Default",
+            "Light",
+            "Dark",
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Desktop Notifications";
+
+      Adw.SwitchRow notifications_enabled_switch {
+        title: "Background Notifications";
+        subtitle: "Notify when window is unfocused";
+        active: true;
+      }
+
+      Adw.ComboRow notifications_method_row {
+        title: "Method Filter";
+        subtitle: "Notify only for matching HTTP methods";
+
+        model: Gtk.StringList {
+          strings [
+            "ALL",
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH",
+          ]
+        };
+      }
+
+      Adw.EntryRow notifications_path_entry {
+        title: "Path Filter (e.g. /stripe/*)";
+        text: "*";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Request Collections";
+
+      header-suffix: Button add_collection_button {
+        icon-name: "list-add-symbolic";
+        valign: center;
+        tooltip-text: "Add request collection";
+
+        styles [
+          "flat",
+        ]
+      };
+
+      ListBox collections_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    title: "Privacy";
+    icon-name: "security-high-symbolic";
+
+    Adw.PreferencesGroup {
+      title: "Data Redaction";
+
+      Adw.SwitchRow redaction_default_switch {
+        title: "Redact Sensitive Data";
+        subtitle: "Mask secrets and emails in views and exports";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "History Retention";
+
+      Adw.ActionRow {
+        title: "Keep History For (Days)";
+        subtitle: "0 keeps history indefinitely";
+
+        [suffix]
+        SpinButton retention_days_spin {
+          valign: center;
+          adjustment: Adjustment {
+            lower: 0;
+            upper: 365;
+            step-increment: 1;
+          };
+        }
+      }
+
+      Adw.ActionRow {
+        title: "Maximum History Items";
+        subtitle: "Prune oldest unstarred requests past limit";
+
+        [suffix]
+        SpinButton retention_max_spin {
+          valign: center;
+          adjustment: Adjustment {
+            lower: 50;
+            upper: 10000;
+            step-increment: 50;
+          };
+        }
+      }
+
+      Adw.ActionRow {
+        title: "Clean Up Expired Items Now";
+        subtitle: "Apply retention rules to stored history";
+
+        [suffix]
+        Button run_retention_button {
+          icon-name: "edit-clear-all-symbolic";
+          tooltip-text: "Run Cleanup";
+          valign: center;
+
+          styles [
+            "flat",
+          ]
         }
       }
     }

@@ -2,8 +2,8 @@ using Gtk 4.0;
 using Adw 1;
 
 template $SonarMainWindow: Adw.ApplicationWindow {
-  default-width: 800;
-  default-height: 600;
+  default-width: 1080;
+  default-height: 680;
 
   content: Adw.ToastOverlay toast_overlay {
     child: Gtk.Box {
@@ -25,21 +25,30 @@ template $SonarMainWindow: Adw.ApplicationWindow {
           ]
         }
 
-        Gtk.Button header_stop_button {
-          icon-name: "network-offline-symbolic";
-          tooltip-text: _("Stop Tunnel");
-          visible: false;
-
-          styles [
-            "destructive-action",
-          ]
-        }
-
         [end]
         Gtk.MenuButton primary_menu_button {
           icon-name: "open-menu-symbolic";
           tooltip-text: _("Main Menu");
           menu-model: primary_menu;
+        }
+
+        Gtk.MenuButton provider_menu_button {
+          label: _("Cloudflare");
+          always-show-arrow: true;
+          tooltip-text: _("Switch Tunnel Provider");
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.Breakpoint {
+        condition ("max-width: 720px")
+
+        setters {
+          requests_split_view.collapsed: true;
+          history_split_view.collapsed: true;
         }
       }
 
@@ -47,8 +56,9 @@ template $SonarMainWindow: Adw.ApplicationWindow {
         condition ("max-width: 500px")
 
         setters {
+          requests_split_view.collapsed: true;
+          history_split_view.collapsed: true;
           header_history_button.visible: false;
-          header_stop_button.visible: false;
           bottom_action_bar.revealed: true;
           start_tunnel_container.orientation: vertical;
           tunnel_controls.orientation: vertical;
@@ -66,6 +76,7 @@ template $SonarMainWindow: Adw.ApplicationWindow {
       }
 
       Gtk.Stack main_stack {
+        vexpand: true;
         transition-type: crossfade;
 
         Gtk.StackPage {
@@ -75,7 +86,6 @@ template $SonarMainWindow: Adw.ApplicationWindow {
           child: Adw.StatusPage empty_page {
             icon-name: "network-wireless-symbolic";
             title: _("No Requests Yet");
-            description: _("Start the tunnel and send webhook requests to see them here");
 
             child: Gtk.Box {
               orientation: vertical;
@@ -84,6 +94,7 @@ template $SonarMainWindow: Adw.ApplicationWindow {
 
               Gtk.Label url_label {
                 label: "";
+                visible: false;
                 selectable: true;
                 wrap: true;
                 justify: center;
@@ -155,41 +166,52 @@ template $SonarMainWindow: Adw.ApplicationWindow {
           name: "requests";
           title: _("Requests");
 
-          child: Gtk.ScrolledWindow {
-            hscrollbar-policy: never;
-            vscrollbar-policy: automatic;
+          child: Adw.NavigationSplitView requests_split_view {
+            vexpand: true;
+            hexpand: true;
+            min-sidebar-width: 300;
+            max-sidebar-width: 460;
+            sidebar-width-fraction: 0.38;
 
-            child: Gtk.Box {
-              orientation: vertical;
-              spacing: 12;
-              margin-top: 12;
-              margin-bottom: 12;
-              margin-start: 6;
-              margin-end: 6;
+            sidebar: Adw.NavigationPage {
+              title: _("Requests");
 
-              Gtk.Box {
-                orientation: horizontal;
-                spacing: 12;
+              child: Gtk.Box {
+                orientation: vertical;
+                spacing: 8;
+                margin-top: 8;
+                margin-bottom: 8;
                 margin-start: 6;
                 margin-end: 6;
 
-                Gtk.Label {
-                  label: _("Received Requests");
-                  halign: start;
-                  hexpand: true;
-
-                  styles [
-                    "title-2",
-                  ]
-                }
-
-                Gtk.Box clear_container {
+                Gtk.Box {
                   orientation: horizontal;
-                  spacing: 8;
+                  spacing: 6;
+                  margin-start: 6;
+                  margin-end: 6;
+
+                  Gtk.Label {
+                    label: _("Requests");
+                    halign: start;
+                    hexpand: true;
+
+                    styles [
+                      "title-3",
+                    ]
+                  }
 
                   Gtk.Button filter_button {
                     icon-name: "io.github.tobagin.sonar-filter-symbolic";
                     tooltip-text: _("Filter Requests");
+
+                    styles [
+                      "flat",
+                    ]
+                  }
+
+                  Gtk.ToggleButton bulk_mode_button {
+                    icon-name: "selection-mode-symbolic";
+                    tooltip-text: _("Select Requests for Bulk Replay");
 
                     styles [
                       "flat",
@@ -213,96 +235,139 @@ template $SonarMainWindow: Adw.ApplicationWindow {
                       "flat",
                     ]
                   }
-
-                  Gtk.Spinner clear_spinner {
-                    visible: false;
-                    spinning: false;
-                  }
                 }
-              }
 
-              // Filter toolbar (initially hidden)
-              Gtk.Revealer filter_revealer {
-                reveal-child: false;
+                Gtk.Revealer bulk_revealer {
+                  reveal-child: false;
 
-                child: Gtk.Box requests_filter_container {
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 6;
+                    margin-start: 6;
+                    margin-end: 6;
+
+                    Gtk.Button bulk_select_all_button {
+                      label: _("Select Visible");
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Gtk.Button bulk_replay_button {
+                      label: _("Replay Selected");
+                      hexpand: true;
+
+                      styles [
+                        "suggested-action",
+                      ]
+                    }
+                  };
+                }
+
+                Gtk.Revealer filter_revealer {
+                  reveal-child: false;
+
+                  child: Gtk.Box requests_filter_container {
+                    orientation: vertical;
+                    spacing: 6;
+                    margin-start: 6;
+                    margin-end: 6;
+
+                    Gtk.Box {
+                      orientation: horizontal;
+                      spacing: 6;
+
+                      Gtk.DropDown requests_method_filter {
+                        tooltip-text: _("Filter by HTTP method");
+                        hexpand: true;
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+
+                      Gtk.DropDown requests_content_type_filter {
+                        tooltip-text: _("Filter by content type");
+                        hexpand: true;
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+
+                      Gtk.DropDown requests_time_filter {
+                        tooltip-text: _("Filter by time");
+                        hexpand: true;
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+                    }
+
+                    Gtk.Box requests_search_box {
+                      orientation: horizontal;
+                      spacing: 6;
+
+                      Gtk.SearchEntry requests_search_entry {
+                        placeholder-text: _("Search path, body, headers...");
+                        hexpand: true;
+                      }
+
+                      Gtk.ToggleButton starred_only_toggle {
+                        icon-name: "starred-symbolic";
+                        tooltip-text: _("Show only starred requests");
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+
+                      Gtk.Button clear_filters_button {
+                        icon-name: "edit-clear-all-symbolic";
+                        tooltip-text: _("Clear Filters");
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+                    }
+                  };
+                }
+
+                Gtk.ScrolledWindow {
+                  vexpand: true;
+                  hscrollbar-policy: never;
+
+                  child: Gtk.ListBox request_list {
+                    selection-mode: single;
+                    hexpand: true;
+                    vexpand: true;
+
+                    styles [
+                      "navigation-sidebar",
+                    ]
+                  };
+                }
+              };
+            };
+
+            content: Adw.NavigationPage {
+              title: _("Request Details");
+
+              child: Adw.ToolbarView {
+                [top]
+                Adw.HeaderBar {
+                  visible: bind requests_split_view.collapsed;
+                }
+
+                content: Gtk.Box requests_inspector_container {
                   orientation: vertical;
-                  spacing: 6;
-                  margin-start: 6;
-                  margin-end: 6;
-                  margin-bottom: 6;
-
-                  Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.DropDown requests_method_filter {
-                      tooltip-text: _("Filter by HTTP method");
-                      hexpand: true;
-
-                      styles [
-                        "flat",
-                      ]
-                    }
-
-                    Gtk.DropDown requests_content_type_filter {
-                      tooltip-text: _("Filter by content type");
-                      hexpand: true;
-
-                      styles [
-                        "flat",
-                      ]
-                    }
-
-                    Gtk.DropDown requests_time_filter {
-                      tooltip-text: _("Filter by time");
-                      hexpand: true;
-
-                      styles [
-                        "flat",
-                      ]
-                    }
-                  }
-
-                  Gtk.Box requests_search_box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.SearchEntry requests_search_entry {
-                      placeholder-text: _("Search in path or body...");
-                      hexpand: true;
-                    }
-
-                    Gtk.ToggleButton starred_only_toggle {
-                      icon-name: "starred-symbolic";
-                      tooltip-text: _("Show only starred requests");
-
-                      styles [
-                        "flat",
-                      ]
-                    }
-
-                    Gtk.Button clear_filters_button {
-                      label: _("Clear Filters");
-
-                      styles [
-                        "flat",
-                      ]
-                    }
-                  }
+                  hexpand: true;
+                  vexpand: true;
                 };
-              }
-
-              Gtk.ListBox request_list {
-                selection-mode: none;
-                hexpand: true;
-                vexpand: true;
-
-                styles [
-                  "boxed-list",
-                  "separators",
-                ]
-              }
+              };
             };
           };
         }
@@ -311,138 +376,166 @@ template $SonarMainWindow: Adw.ApplicationWindow {
           name: "history";
           title: _("History");
 
-          child: Gtk.ScrolledWindow {
-            hscrollbar-policy: never;
-            vscrollbar-policy: automatic;
+          child: Adw.NavigationSplitView history_split_view {
+            vexpand: true;
+            hexpand: true;
+            min-sidebar-width: 300;
+            max-sidebar-width: 460;
+            sidebar-width-fraction: 0.38;
 
-            child: Gtk.Box {
-              orientation: vertical;
-              spacing: 12;
-              margin-top: 12;
-              margin-bottom: 12;
-              margin-start: 6;
-              margin-end: 6;
+            sidebar: Adw.NavigationPage {
+              title: _("History");
 
-              Gtk.Box {
-                orientation: horizontal;
-                spacing: 12;
+              child: Gtk.Box {
+                orientation: vertical;
+                spacing: 8;
+                margin-top: 8;
+                margin-bottom: 8;
                 margin-start: 6;
                 margin-end: 6;
 
-                Gtk.Label {
-                  label: _("Request History");
-                  halign: start;
-                  hexpand: true;
-
-                  styles [
-                    "title-2",
-                  ]
-                }
-
-                Gtk.Box history_controls_container {
+                Gtk.Box {
                   orientation: horizontal;
-                  spacing: 8;
+                  spacing: 6;
+                  margin-start: 6;
+                  margin-end: 6;
 
-                  Gtk.Button history_stats_button {
-                    icon-name: "dialog-information-symbolic";
-                    tooltip-text: _("Show Statistics");
+                  Gtk.Label {
+                    label: _("History");
+                    halign: start;
+                    hexpand: true;
 
                     styles [
-                      "flat",
+                      "title-3",
                     ]
                   }
 
-                  Gtk.Button export_history_button {
-                    icon-name: "document-save-symbolic";
-                    tooltip-text: _("Export History");
+                  Gtk.Box history_controls_container {
+                    orientation: horizontal;
+                    spacing: 4;
 
-                    styles [
-                      "flat",
-                    ]
+                    Gtk.Button history_stats_button {
+                      icon-name: "dialog-information-symbolic";
+                      tooltip-text: _("Show Statistics");
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Gtk.Button export_history_button {
+                      icon-name: "document-save-symbolic";
+                      tooltip-text: _("Export History");
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Gtk.Button import_history_button {
+                      icon-name: "document-open-symbolic";
+                      tooltip-text: _("Import History");
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Gtk.Button back_to_requests_button {
+                      icon-name: "go-previous-symbolic";
+                      tooltip-text: _("Back");
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Gtk.Button clear_history_button {
+                      icon-name: "user-trash-symbolic";
+                      tooltip-text: _("Clear All History");
+
+                      styles [
+                        "flat",
+                        "destructive-action",
+                      ]
+                    }
+                  }
+                }
+
+                Gtk.Box history_search_box {
+                  orientation: horizontal;
+                  spacing: 6;
+                  margin-start: 6;
+                  margin-end: 6;
+
+                  Gtk.SearchEntry history_search_entry {
+                    placeholder-text: _("Search history...");
+                    hexpand: true;
                   }
 
-                  Gtk.Button import_history_button {
-                    icon-name: "document-open-symbolic";
-                    tooltip-text: _("Import History");
+                  Gtk.DropDown history_method_filter {
+                    tooltip-text: _("Filter by HTTP method");
 
                     styles [
                       "flat",
-                    ]
-                  }
-
-                  Gtk.Button back_to_requests_button {
-                    icon-name: "go-previous-symbolic";
-                    tooltip-text: _("Back");
-
-                    styles [
-                      "flat",
-                    ]
-                  }
-
-                  Gtk.Button clear_history_button {
-                    icon-name: "user-trash-symbolic";
-                    tooltip-text: _("Clear All History");
-
-                    styles [
-                      "flat",
-                      "destructive-action",
                     ]
                   }
                 }
-              }
 
-              Gtk.Box history_search_box {
-                orientation: horizontal;
-                spacing: 12;
-                margin-start: 6;
-                margin-end: 6;
+                Gtk.ScrolledWindow {
+                  vexpand: true;
+                  hscrollbar-policy: never;
 
-                Gtk.SearchEntry history_search_entry {
-                  placeholder-text: _("Search history...");
+                  child: Gtk.ListBox history_list {
+                    selection-mode: single;
+                    hexpand: true;
+                    vexpand: true;
+
+                    styles [
+                      "navigation-sidebar",
+                    ]
+                  };
+                }
+              };
+            };
+
+            content: Adw.NavigationPage {
+              title: _("History Details");
+
+              child: Adw.ToolbarView {
+                [top]
+                Adw.HeaderBar {
+                  visible: bind history_split_view.collapsed;
+                }
+
+                content: Gtk.Box history_inspector_container {
+                  orientation: vertical;
                   hexpand: true;
-                }
-
-                Gtk.DropDown history_method_filter {
-                  tooltip-text: _("Filter by HTTP method");
-
-                  styles [
-                    "flat",
-                  ]
-                }
-
-              }
-
-              Gtk.ListBox history_list {
-                selection-mode: none;
-                hexpand: true;
-                vexpand: true;
-
-                styles [
-                  "boxed-list",
-                  "separators",
-                ]
-              }
+                  vexpand: true;
+                };
+              };
             };
           };
         }
       }
 
+      Adw.Banner stop_tunnel_banner {
+        title: _("Tunnel Active");
+        button-label: _("Stop Tunnel");
+        revealed: false;
+      }
+
       Gtk.ActionBar bottom_action_bar {
         revealed: false;
-        
-        [start]
-        Gtk.Button mobile_stop_button {
-          icon-name: "network-offline-symbolic";
-          tooltip-text: _("Stop Tunnel");
-          
-          styles ["flat"]
-        }
 
         [end]
         Gtk.Button mobile_history_button {
-            icon-name: "document-open-recent-symbolic";
-            tooltip-text: _("View History");
-             styles ["flat"]
+          icon-name: "document-open-recent-symbolic";
+          tooltip-text: _("View History");
+
+          styles [
+            "flat",
+          ]
         }
       }
     };
@@ -456,6 +549,23 @@ menu primary_menu {
       action: "app.view-history";
     }
 
+    item {
+      label: _("Request _Templates");
+      action: "app.templates";
+    }
+
+    item {
+      label: _("_Statistics");
+      action: "app.statistics";
+    }
+
+    item {
+      label: _("_Export Requests");
+      action: "win.export-requests";
+    }
+  }
+
+  section {
     item {
       label: _("_Copy URL");
       action: "app.copy-url";

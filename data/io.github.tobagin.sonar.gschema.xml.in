@@ -31,5 +31,85 @@
       <summary>Forwarded port</summary>
       <description>The local port to listen on and forward</description>
     </key>
+    <key name="forwarding-enabled" type="b">
+      <default>false</default>
+      <summary>Enable webhook forwarding</summary>
+      <description>Whether incoming webhooks are automatically forwarded to target URLs</description>
+    </key>
+    <key name="forwarding-urls" type="as">
+      <default>[]</default>
+      <summary>Webhook forwarding target URLs</summary>
+      <description>List of external URLs to forward captured webhooks to</description>
+    </key>
+    <key name="forwarding-preserve-method" type="b">
+      <default>true</default>
+      <summary>Preserve HTTP method when forwarding</summary>
+      <description>Whether to preserve the original HTTP method instead of forcing POST</description>
+    </key>
+    <key name="forwarding-headers" type="b">
+      <default>true</default>
+      <summary>Forward request headers</summary>
+      <description>Whether to include original request headers when forwarding webhooks</description>
+    </key>
+    <key name="tunnel-provider" type="s">
+      <default>"cloudflared"</default>
+      <summary>Active tunnel provider</summary>
+      <description>Selected tunnel provider ID (cloudflared, ngrok, tailscale, local)</description>
+    </key>
+    <key name="tunnel-active-profile" type="s">
+      <default>""</default>
+      <summary>Active tunnel profile ID</summary>
+      <description>Optional saved tunnel profile identifier</description>
+    </key>
+    <key name="ngrok-domain" type="s">
+      <default>""</default>
+      <summary>Ngrok static domain</summary>
+      <description>Optional static hostname or domain passed via --url to ngrok</description>
+    </key>
+    <key name="ngrok-region" type="s">
+      <default>""</default>
+      <summary>Ngrok region</summary>
+      <description>Optional ngrok edge region code (us, eu, ap, au, sa, jp, in)</description>
+    </key>
+    <key name="tailscale-hostname" type="s">
+      <default>"sonar"</default>
+      <summary>Tailscale device hostname</summary>
+      <description>Hostname registered by Sonar's embedded userspace Tailscale daemon</description>
+    </key>
+    <key name="color-scheme" type="s">
+      <default>"system"</default>
+      <summary>Application color scheme</summary>
+      <description>Preferred appearance mode (system, light, or dark)</description>
+    </key>
+    <key name="notifications-enabled" type="b">
+      <default>true</default>
+      <summary>Background notifications</summary>
+      <description>Dispatch desktop notifications for incoming requests matching filters</description>
+    </key>
+    <key name="notifications-path-filter" type="s">
+      <default>"*"</default>
+      <summary>Notification path filter</summary>
+      <description>Glob pattern of request paths that trigger notifications</description>
+    </key>
+    <key name="notifications-method-filter" type="s">
+      <default>"ALL"</default>
+      <summary>Notification method filter</summary>
+      <description>HTTP method filter for notifications (ALL, POST, GET, etc.)</description>
+    </key>
+    <key name="redaction-enabled" type="b">
+      <default>false</default>
+      <summary>Redact sensitive data by default</summary>
+      <description>Mask auth headers, secrets, tokens, and emails in inspector and exports</description>
+    </key>
+    <key name="retention-days" type="i">
+      <default>0</default>
+      <summary>History retention days</summary>
+      <description>Automatically prune unstarred history older than N days (0 keeps forever)</description>
+    </key>
+    <key name="retention-max-count" type="i">
+      <default>1000</default>
+      <summary>Maximum stored history items</summary>
+      <description>Maximum number of requests retained in history.json</description>
+    </key>
   </schema>
 </schemalist>

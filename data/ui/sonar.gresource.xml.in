@@ -3,9 +3,21 @@
   <gresource prefix="/@APP_PATH@">
     <file>main_window.ui</file>
     <file>request_row.ui</file>
+    <file>request_inspector.ui</file>
     <file>preferences.ui</file>
     <file>shortcuts_dialog.ui</file>
     <file>statistics_dialog.ui</file>
     <file>mock_response_dialog.ui</file>
+    <file>export_dialog.ui</file>
+    <file>templates_dialog.ui</file>
+    <file>forward_url_dialog.ui</file>
+    <file>forward_rule_dialog.ui</file>
+    <file>collection_dialog.ui</file>
+    <file>tunnel_profile_dialog.ui</file>
+    <file>ngrok_config_dialog.ui</file>
+    <file>tailscale_config_dialog.ui</file>
+    <file>signature_profile_dialog.ui</file>
+    <file>signature_verifier_dialog.ui</file>
+    <file>request_composer_dialog.ui</file>
   </gresource>
 </gresources>

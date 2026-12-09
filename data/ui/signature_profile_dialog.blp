@@ -1,0 +1,72 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarSignatureProfileDialog: Adw.Dialog {
+    content-width: 460;
+    content-height: 550;
+    title: _("Add Signature Profile");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Profile Details");
+
+                Adw.EntryRow name_entry {
+                    title: _("Profile Name");
+                }
+
+                Adw.ComboRow provider_row {
+                    title: _("Provider / Algorithm");
+                    subtitle: _("Provider preset or HMAC algorithm");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "GitHub (HMAC-SHA256)",
+                            "Stripe (t=,v1=)",
+                            "HMAC-SHA256",
+                            "HMAC-SHA1",
+                            "HMAC-SHA512",
+                        ]
+                    };
+                }
+
+                Adw.EntryRow header_entry {
+                    title: _("Header Name");
+                    text: "X-Hub-Signature-256";
+                }
+
+                Adw.EntryRow prefix_entry {
+                    title: _("Signature Prefix");
+                    text: "sha256=";
+                }
+
+                Adw.EntryRow path_entry {
+                    title: _("Path Pattern");
+                    text: "*";
+                }
+
+                Adw.PasswordEntryRow secret_entry {
+                    title: _("Shared Secret");
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button add_button {
+                label: _("Add");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

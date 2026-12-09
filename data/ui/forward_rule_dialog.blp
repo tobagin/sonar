@@ -1,0 +1,47 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarForwardRuleDialog: Adw.Dialog {
+    content-width: 460;
+    content-height: 410;
+    title: _("Add Path Routing Rule");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Routing Rule");
+
+                Adw.EntryRow name_entry {
+                    title: _("Rule Name");
+                }
+
+                Adw.EntryRow path_entry {
+                    title: _("Path Glob Pattern");
+                    text: "/stripe/*";
+                }
+
+                Adw.EntryRow url_entry {
+                    title: _("Target URL");
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button add_button {
+                label: _("Add");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

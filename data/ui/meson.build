@@ -88,6 +88,174 @@ mock_response_dialog_ui = custom_target(
 )
 blueprints += mock_response_dialog_ui
 
+# Compile export_dialog.blp
+export_dialog_ui = custom_target(
+  'export_dialog.ui',
+  input: files('export_dialog.blp'),
+  output: 'export_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += export_dialog_ui
+
+# Compile templates_dialog.blp
+templates_dialog_ui = custom_target(
+  'templates_dialog.ui',
+  input: files('templates_dialog.blp'),
+  output: 'templates_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += templates_dialog_ui
+
+# Compile signature_verifier_dialog.blp
+signature_verifier_dialog_ui = custom_target(
+  'signature_verifier_dialog.ui',
+  input: files('signature_verifier_dialog.blp'),
+  output: 'signature_verifier_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += signature_verifier_dialog_ui
+
+# Compile signature_profile_dialog.blp
+signature_profile_dialog_ui = custom_target(
+  'signature_profile_dialog.ui',
+  input: files('signature_profile_dialog.blp'),
+  output: 'signature_profile_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += signature_profile_dialog_ui
+
+# Compile forward_url_dialog.blp
+forward_url_dialog_ui = custom_target(
+  'forward_url_dialog.ui',
+  input: files('forward_url_dialog.blp'),
+  output: 'forward_url_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += forward_url_dialog_ui
+
+# Compile forward_rule_dialog.blp
+forward_rule_dialog_ui = custom_target(
+  'forward_rule_dialog.ui',
+  input: files('forward_rule_dialog.blp'),
+  output: 'forward_rule_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += forward_rule_dialog_ui
+
+# Compile collection_dialog.blp
+collection_dialog_ui = custom_target(
+  'collection_dialog.ui',
+  input: files('collection_dialog.blp'),
+  output: 'collection_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += collection_dialog_ui
+
+# Compile tunnel_profile_dialog.blp
+tunnel_profile_dialog_ui = custom_target(
+  'tunnel_profile_dialog.ui',
+  input: files('tunnel_profile_dialog.blp'),
+  output: 'tunnel_profile_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += tunnel_profile_dialog_ui
+
+# Compile ngrok_config_dialog.blp
+ngrok_config_dialog_ui = custom_target(
+  'ngrok_config_dialog.ui',
+  input: files('ngrok_config_dialog.blp'),
+  output: 'ngrok_config_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += ngrok_config_dialog_ui
+
+# Compile tailscale_config_dialog.blp
+tailscale_config_dialog_ui = custom_target(
+  'tailscale_config_dialog.ui',
+  input: files('tailscale_config_dialog.blp'),
+  output: 'tailscale_config_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += tailscale_config_dialog_ui
+
+# Compile request_inspector.blp
+request_inspector_ui = custom_target(
+  'request_inspector.ui',
+  input: files('request_inspector.blp'),
+  output: 'request_inspector.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += request_inspector_ui
+
+# Compile request_composer_dialog.blp
+request_composer_dialog_ui = custom_target(
+  'request_composer_dialog.ui',
+  input: files('request_composer_dialog.blp'),
+  output: 'request_composer_dialog.ui',
+  command: [
+    blueprint_compiler,
+    'compile',
+    '--output', '@OUTPUT@',
+    '@INPUT@'
+  ]
+)
+blueprints += request_composer_dialog_ui
+
 # Get configuration data from parent
 conf_data = get_variable('conf_data')
 

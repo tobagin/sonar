@@ -30,11 +30,9 @@ namespace Sonar {
         }
 
         private SecurityManager() {
-            // Initialize GSettings
-            try {
+            var schema_source = SettingsSchemaSource.get_default();
+            if (schema_source != null && schema_source.lookup(Config.APP_ID, true) != null) {
                 this.settings = new Settings(Config.APP_ID);
-            } catch (GLib.Error e) {
-                warning("Failed to initialize GSettings: %s", e.message);
             }
 
             // Define libsecret schema for storing credentials
@@ -325,7 +323,7 @@ namespace Sonar {
                 return false;
             }
 
-            warning("validate_path: '%s' passed all checks, returning true", path);
+            debug("validate_path: '%s' passed all checks, returning true", path);
             return true;
         }
 

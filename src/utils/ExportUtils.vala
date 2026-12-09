@@ -29,16 +29,22 @@ namespace Sonar {
          * @param format The desired export format
          * @return Exported data as string
          */
+        private static Gee.ArrayList<WebhookRequest> _single_list(WebhookRequest request) {
+            var list = new Gee.ArrayList<WebhookRequest>();
+            list.add(request);
+            return list;
+        }
+
         public static string export_request(WebhookRequest request, ExportFormat format) throws GLib.Error {
             switch (format) {
                 case ExportFormat.HAR:
-                    return export_to_har(new Gee.ArrayList<WebhookRequest>.wrap({request}));
+                    return export_to_har(_single_list(request));
                 case ExportFormat.CSV:
-                    return export_to_csv(new Gee.ArrayList<WebhookRequest>.wrap({request}), true);
+                    return export_to_csv(_single_list(request), true);
                 case ExportFormat.CURL:
                     return export_to_curl(request);
                 case ExportFormat.JSON:
-                    return export_to_json(new Gee.ArrayList<WebhookRequest>.wrap({request}));
+                    return export_to_json(_single_list(request));
                 default:
                     throw new IOError.INVALID_ARGUMENT("Unknown export format");
             }
@@ -313,6 +319,32 @@ namespace Sonar {
             }
             builder.append("'");
 
+            return builder.str;
+        }
+
+        /**
+         * Export a request as a raw HTTP/1.1 request message.
+         */
+        public static string export_to_http(WebhookRequest request) {
+            var builder = new StringBuilder();
+            var path_with_query = request.path;
+            if (request.query_params.size() > 0) {
+                path_with_query += "?";
+                bool first = true;
+                request.query_params.foreach((key, value) => {
+                    if (!first) path_with_query += "&";
+                    path_with_query += @"$(Uri.escape_string(key))=$(Uri.escape_string(value))";
+                    first = false;
+                });
+            }
+            builder.append_printf("%s %s HTTP/1.1\n", request.method, path_with_query);
+            request.headers.foreach((key, value) => {
+                builder.append_printf("%s: %s\n", key, value);
+            });
+            builder.append("\n");
+            if (request.body.length > 0) {
+                builder.append(request.body);
+            }
             return builder.str;
         }
 

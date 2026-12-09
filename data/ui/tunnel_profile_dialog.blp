@@ -1,0 +1,74 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarTunnelProfileDialog: Adw.Dialog {
+    content-width: 460;
+    content-height: 450;
+    title: _("Add Tunnel Profile");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Profile Details");
+
+                Adw.EntryRow name_entry {
+                    title: _("Profile Name");
+                }
+
+                Adw.ComboRow provider_row {
+                    title: _("Tunnel Provider");
+                    subtitle: _("Provider used by this profile");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Cloudflare",
+                            "ngrok",
+                            "Tailscale Funnel",
+                            "Local / LAN Only",
+                        ]
+                    };
+                }
+
+                Adw.EntryRow domain_entry {
+                    title: _("Static Domain (optional for ngrok)");
+                }
+
+                Adw.ComboRow region_row {
+                    title: _("Edge Region");
+                    subtitle: _("Preferred ngrok edge region");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Auto (Default)",
+                            "us (United States)",
+                            "eu (Europe)",
+                            "ap (Asia/Pacific)",
+                            "au (Australia)",
+                            "sa (South America)",
+                            "jp (Japan)",
+                            "in (India)",
+                        ]
+                    };
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button add_button {
+                label: _("Add");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

@@ -16,22 +16,18 @@
     </p>
     <p>Core Features:</p>
     <ul>
-      <li>Instant public URLs via ngrok integration for webhook testing</li>
-      <li>Real-time capture of incoming webhook requests as they arrive</li>
-      <li>Detailed inspection of headers, body content, query parameters, and metadata</li>
-      <li>Quick copy functionality including JSON, cURL, and HTTP formats</li>
-      <li>Clean Libadwaita interface that integrates perfectly with GNOME</li>
-      <li>Fast and lightweight native application with minimal resource usage</li>
+      <li>Pluggable tunnel providers: Cloudflare (cloudflared) for zero-signup HTTPS, ngrok (with static domains &amp; profiles), sandboxed Tailscale Funnel (with browser sign-in and auth key support), and offline Local/LAN mode</li>
+      <li>Adaptive GTK4 &amp; Libadwaita workbench with theme-synced GtkSourceView highlighting, collapsible JSON tree, and URL-form/JWT/Base64 decoder</li>
+      <li>Automatic webhook provider detection and GNOME Keyring HMAC signature verification for GitHub, Stripe, Shopify, Slack, Linear, Discord, and Twilio</li>
+      <li>Ordered Mock &amp; Chaos rules engine with dynamic payload templates, async delays, and retry failure sequences</li>
+      <li>Path-based local forwarding rules with downstream latency/status inspection</li>
+      <li>WebSocket frame capture (/ws) and Server-Sent Events (SSE) timeline inspection</li>
     </ul>
-    <p>Advanced Features:</p>
+    <p>Automation &amp; Privacy Features:</p>
     <ul>
-      <li>Request bookmarking and starring for quick access</li>
-      <li>Request replay to resend webhooks to custom URLs</li>
-      <li>Side-by-side request comparison to spot differences</li>
-      <li>Request templates for saving and reusing webhook patterns</li>
-      <li>Automatic webhook forwarding to multiple URLs</li>
-      <li>Advanced filtering by method, content-type, time range, and search</li>
-      <li>Persistent history with JSON storage</li>
+      <li>Headless sonar-cli binary supporting capture, replay, export, CI assertions, and a local stdio MCP server</li>
+      <li>Per-endpoint JSON Schema inference, schema drift alerts, and typed code generation for TypeScript, Python, Go, Rust, and Vala</li>
+      <li>Sensitive data redaction mode, named collections/tags, history retention policies, background GNotifications, and Light/Dark/System themes</li>
     </ul>
   </description>
   <screenshots>
@@ -90,6 +86,19 @@
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>
 
   <releases>
+    <release version="3.0.0" date="2026-12-09">
+      <description>
+        <p>Sonar v3.0 Workbench</p>
+        <p>Major Release Highlights:</p>
+        <ul>
+          <li>Workbench Inspector: Adaptive split view with GtkSourceView 5 syntax highlighting, collapsible JSON tree, JWT/form/Base64 decoder, editable composer replay, and bulk replay</li>
+          <li>Pluggable Tunnel Providers: Zero-account Cloudflare (cloudflared), ngrok static domains &amp; saved profiles, sandboxed Tailscale Funnel (with browser sign-in and auth key support), offline Local/LAN mode, and a header-bar provider switcher with guided setup</li>
+          <li>Rule-Based Mock &amp; Chaos Engine: Ordered conditional rules, dynamic payload interpolation, async delays, and retry failure simulation</li>
+          <li>Forwarding, CLI &amp; MCP: Path-based forwarding rules with response latency capture, per-endpoint JSON Schema drift &amp; typed codegen, and headless sonar-cli + stdio MCP server</li>
+          <li>Desktop Polish, Privacy &amp; Protocols: Reorganized Preferences and unified Libadwaita dialogs, port-in-use detection with free-port suggestions, sensitive data redaction, collections &amp; tags, retention policies, Light/Dark/System themes, GNotifications, and WebSocket/SSE inspection</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.6.1" date="2026-11-27">
       <description>
         <p>🔧 Dependency &amp; Packaging Updates</p>

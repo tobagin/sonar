@@ -34,7 +34,7 @@ jobs:
           TAG_NAME=${GITHUB_REF#refs/tags/}
         fi
 
-        COMMIT_HASH=$(git rev-parse $TAG_NAME)
+        COMMIT_HASH=$(git rev-parse "${TAG_NAME}^{commit}")
         VERSION=${TAG_NAME#v}
 
         echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT

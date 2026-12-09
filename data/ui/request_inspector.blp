@@ -1,0 +1,389 @@
+using Gtk 4.0;
+using Adw 1;
+using GtkSource 5;
+
+template $SonarRequestInspector: Gtk.Box {
+  orientation: vertical;
+  hexpand: true;
+  vexpand: true;
+
+  Gtk.Stack content_stack {
+    vexpand: true;
+    hexpand: true;
+
+    Gtk.StackPage {
+      name: "empty";
+
+      child: Adw.StatusPage {
+        icon-name: "document-open-recent-symbolic";
+        title: _("Select a Request");
+        description: _("Choose a captured webhook from the list to inspect its payload, headers, decoded fields, and actions.");
+      };
+    }
+
+    Gtk.StackPage {
+      name: "detail";
+
+      child: Gtk.Box {
+        orientation: vertical;
+        spacing: 8;
+        margin-top: 12;
+        margin-bottom: 12;
+        margin-start: 12;
+        margin-end: 12;
+
+        Gtk.Box {
+          orientation: vertical;
+          spacing: 6;
+
+          Gtk.Box {
+            orientation: horizontal;
+            spacing: 8;
+
+            Gtk.Label method_badge {
+              valign: center;
+
+              styles [
+                "tag",
+              ]
+            }
+
+            Gtk.Label path_label {
+              xalign: 0;
+              hexpand: true;
+              selectable: true;
+              wrap: true;
+
+              styles [
+                "title-3",
+              ]
+            }
+
+            Gtk.Label provider_badge {
+              visible: false;
+              valign: center;
+
+              styles [
+                "tag",
+                "accent",
+              ]
+            }
+
+            Gtk.Label signature_badge {
+              visible: false;
+              valign: center;
+
+              styles [
+                "tag",
+              ]
+            }
+
+            Gtk.Button star_button {
+              icon-name: "non-starred-symbolic";
+              tooltip-text: _("Star Request");
+              valign: center;
+
+              styles [
+                "flat",
+                "circular",
+              ]
+            }
+
+            Gtk.Button delete_button {
+              icon-name: "user-trash-symbolic";
+              tooltip-text: _("Delete from History");
+              visible: false;
+              valign: center;
+
+              styles [
+                "flat",
+                "destructive-action",
+              ]
+            }
+          }
+
+          Gtk.Label meta_label {
+            xalign: 0;
+            wrap: true;
+            selectable: true;
+
+            styles [
+              "dim-label",
+              "caption",
+            ]
+          }
+
+          Gtk.Box tags_bar_container {
+            orientation: horizontal;
+          }
+        }
+
+        Gtk.FlowBox {
+          selection-mode: none;
+          max-children-per-line: 10;
+          min-children-per-line: 2;
+          row-spacing: 6;
+          column-spacing: 6;
+
+          Gtk.Button replay_button {
+            label: _("Edit & Replay");
+
+            styles [
+              "suggested-action",
+            ]
+          }
+
+          Gtk.ToggleButton redact_toggle {
+            label: _("Redact Secrets");
+            tooltip-text: _("Mask sensitive auth headers, tokens, API keys, and emails");
+          }
+
+          Gtk.Button copy_curl_button {
+            label: _("Copy cURL");
+          }
+
+          Gtk.Button copy_http_button {
+            label: _("Copy HTTP");
+          }
+
+          Gtk.Button copy_json_button {
+            label: _("Copy JSON");
+          }
+
+          Gtk.Button compare_button {
+            label: _("Compare");
+          }
+
+          Gtk.Button save_template_button {
+            label: _("Save Template");
+          }
+
+          Gtk.Button verify_signature_button {
+            label: _("Verify Signature");
+          }
+        }
+
+        Adw.ViewSwitcher view_switcher {
+          stack: view_stack;
+          policy: wide;
+          halign: start;
+        }
+
+        Adw.ViewStack view_stack {
+          vexpand: true;
+          hexpand: true;
+
+          Adw.ViewStackPage {
+            name: "body";
+            title: _("Body");
+            icon-name: "accessories-text-editor-symbolic";
+
+            child: Gtk.Box {
+              orientation: vertical;
+              spacing: 6;
+
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 8;
+
+                Gtk.ToggleButton json_tree_toggle {
+                  label: _("JSON Tree");
+                  sensitive: false;
+
+                  styles [
+                    "flat",
+                  ]
+                }
+
+                Gtk.Label body_status_label {
+                  hexpand: true;
+                  xalign: 0;
+
+                  styles [
+                    "dim-label",
+                    "caption",
+                  ]
+                }
+
+                Gtk.Button copy_body_button {
+                  icon-name: "edit-copy-symbolic";
+                  label: _("Copy Body");
+
+                  styles [
+                    "flat",
+                  ]
+                }
+              }
+
+              Gtk.Stack body_stack {
+                vexpand: true;
+                hexpand: true;
+
+                Gtk.StackPage {
+                  name: "source";
+
+                  child: Gtk.ScrolledWindow {
+                    vexpand: true;
+                    hexpand: true;
+
+                    styles [
+                      "card",
+                    ]
+
+                    GtkSource.View body_view {
+                      editable: false;
+                      cursor-visible: true;
+                      monospace: true;
+                      wrap-mode: word_char;
+                      show-line-numbers: true;
+                      top-margin: 8;
+                      bottom-margin: 8;
+                      left-margin: 8;
+                      right-margin: 8;
+                    }
+                  };
+                }
+
+                Gtk.StackPage {
+                  name: "tree";
+
+                  child: Gtk.ScrolledWindow tree_scroll {
+                    vexpand: true;
+                    hexpand: true;
+
+                    styles [
+                      "card",
+                    ]
+                  };
+                }
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "headers";
+            title: _("Headers");
+            icon-name: "view-list-symbolic";
+
+            child: Gtk.Box {
+              orientation: vertical;
+              spacing: 6;
+
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 8;
+
+                Gtk.Label headers_count_label {
+                  hexpand: true;
+                  xalign: 0;
+
+                  styles [
+                    "dim-label",
+                  ]
+                }
+
+                Gtk.Button copy_headers_button {
+                  icon-name: "edit-copy-symbolic";
+                  label: _("Copy All");
+
+                  styles [
+                    "flat",
+                  ]
+                }
+              }
+
+              Gtk.ScrolledWindow {
+                vexpand: true;
+
+                Gtk.ListBox headers_list {
+                  selection-mode: none;
+
+                  styles [
+                    "boxed-list",
+                  ]
+                }
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "query";
+            title: _("Query");
+            icon-name: "system-search-symbolic";
+
+            child: Gtk.ScrolledWindow {
+              vexpand: true;
+
+              Gtk.ListBox query_list {
+                selection-mode: none;
+
+                styles [
+                  "boxed-list",
+                ]
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "decoded";
+            title: _("Decoded");
+            icon-name: "dialog-password-symbolic";
+
+            child: Gtk.ScrolledWindow {
+              vexpand: true;
+
+              Gtk.Box decoded_box {
+                orientation: vertical;
+                spacing: 12;
+                margin-top: 6;
+                margin-bottom: 6;
+              }
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "forwarding";
+            title: _("Forwarding");
+            icon-name: "send-to-symbolic";
+
+            child: Gtk.Box forwarding_container {
+              orientation: vertical;
+              vexpand: true;
+              hexpand: true;
+              margin-top: 6;
+              margin-bottom: 6;
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "schema";
+            title: _("Schema & Code");
+            icon-name: "document-properties-symbolic";
+
+            child: Gtk.Box schema_container {
+              orientation: vertical;
+              vexpand: true;
+              hexpand: true;
+              margin-top: 6;
+              margin-bottom: 6;
+            };
+          }
+
+          Adw.ViewStackPage {
+            name: "stream";
+            title: _("Stream");
+            icon-name: "network-transmit-receive-symbolic";
+
+            child: Gtk.Box stream_container {
+              orientation: vertical;
+              vexpand: true;
+              hexpand: true;
+              margin-top: 6;
+              margin-bottom: 6;
+            };
+          }
+        }
+      };
+    }
+  }
+}

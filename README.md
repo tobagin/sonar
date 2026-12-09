@@ -11,15 +11,18 @@ A modern desktop webhook inspector for developers.
 
 </div>
 
-## 🎉 Version 2.6.1 - Dependency & Packaging Updates
+## 🎉 Version 3.0.0 - Webhook Workbench, Multi-Tunnels & CLI/MCP
 
-**Sonar 2.6.1** refreshes bundled dependencies and streamlines Flatpak packaging.
+**Sonar 3.0.0** transforms Sonar into a full local-first webhook workbench with zero-signup tunnels, rule-based mocking, schema codegen, privacy redaction, WebSocket/SSE capture, and a headless CLI/MCP automation server.
 
-### 🆕 What's New in 2.6.1
+### 🆕 What's New in 3.0.0
 
-- **Refreshed ngrok**: Updated the bundled ngrok binary to 3.39.13.
-- **Streamlined Flatpak Build**: Removed the redundant `libsecret` module to use the GNOME 51 runtime's built-in `libsecret` 0.21.8.2.
-- **CI Maintenance**: Updated `actions/checkout` to v7 in the automated Flathub workflow.
+- **Workbench Inspector & Replay**: Responsive `Adw.NavigationSplitView`, syntax-highlighted payloads, collapsible JSON tree, JWT/Base64/form decoding, editable composer replay, and batch replay.
+- **Pluggable Tunnel Providers**: Zero-account **Cloudflare** (`cloudflared`), **ngrok** with static domains/regions/profiles, sandboxed **Tailscale Funnel** (with browser sign-in and auth key support), offline **Local / LAN Only** mode, and a header-bar provider switcher.
+- **Mock & Chaos Engine**: Ordered conditional rules, dynamic payload interpolation, async response delays, and failure-then-success retry sequences.
+- **Path-Based Forwarding & Schema Codegen**: Forward `/stripe/*` or custom globs to distinct local ports with response/latency inspection, detect JSON schema drift, and generate TypeScript, Python, Go, Rust, or Vala types.
+- **Headless CLI & Local MCP Server (`sonar-cli`)**: Capture, replay, export, run CI webhook assertions (`sonar-cli assert`), and expose captured traffic over stdio MCP (`sonar-cli mcp`).
+- **Privacy, Collections & Protocols**: Sensitive data redaction mode, named collections & tags, automatic history retention (preserving starred items), configurable background notifications, Light/Dark/System themes, and WebSocket/SSE inspection.
 
 For detailed release notes and version history, see [CHANGELOG.md](CHANGELOG.md).
 
@@ -58,7 +61,7 @@ flatpak run io.github.tobagin.sonar.Devel
 
 ### From Source
 
-**Requirements:** Vala, GTK4, Libadwaita, libsoup 3.0, json-glib, libgee, libsecret, Meson.
+**Requirements:** Vala, GTK4, Libadwaita, GtkSourceView 5, Blueprint Compiler, libsoup 3.0, json-glib, libgee, libsecret, Meson.
 
 ```bash
 git clone https://github.com/tobagin/sonar.git
@@ -78,9 +81,22 @@ Launch Sonar from your applications menu or run:
 flatpak run io.github.tobagin.sonar.Devel
 ```
 
-1.  **Start Tunnel**: Click "Start Tunnel" to create a public URL.
-2.  **Configure**: Use the URL in your webhook provider.
-3.  **Inspect**: Watch requests arrive in real-time.
+1.  **Start Tunnel**: Pick a provider from the header bar (Cloudflare needs no signup, or choose ngrok / Tailscale Funnel / Local / LAN Only) and click **Start Tunnel** (or **Start Endpoint** for Local).
+2.  **Configure**: Copy the generated endpoint URL into your webhook provider or local test client.
+3.  **Inspect**: Watch HTTP, WebSocket (`/ws`), and SSE requests arrive in real-time with automatic signature checks and payload decoding.
+
+### Headless CLI & MCP Server (`sonar-cli`)
+
+```bash
+# Capture webhooks headless for 10s and export to JSON
+sonar-cli capture --port 8080 --duration 10s --export hooks.json
+
+# Verify captured webhooks in CI scripts
+sonar-cli assert --file hooks.json --min-count 1 --method POST --path "/webhooks/*"
+
+# Start a local JSON-RPC 2.0 MCP server for coding agents
+sonar-cli mcp
+```
 
 ### Mocking Responses
 
@@ -128,9 +144,9 @@ Sonar is licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Acknowledgments
 
-- **ngrok**: For providing the tunneling service.
-- **GNOME**: For the excellent GTK4 and Libadwaita frameworks.
-- **Vala**: For the powerful programming language.
+- **Cloudflare (`cloudflared`)**, **ngrok**, and **Tailscale**: For providing tunnel provider backends.
+- **The GNOME Project**: For **GTK4**, **Libadwaita**, **GtkSourceView**, **libsoup**, **libsecret**, **JSON-GLib**, and **Libgee**.
+- **Vala** and **Blueprint Compiler**: For the programming language and declarative UI tooling.
 
 ## Screenshots
 

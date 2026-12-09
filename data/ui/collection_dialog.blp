@@ -1,0 +1,54 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarCollectionDialog: Adw.Dialog {
+    content-width: 440;
+    content-height: 350;
+    title: _("Add Request Collection");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Collection Details");
+
+                Adw.EntryRow name_entry {
+                    title: _("Collection Name");
+                }
+
+                Adw.ComboRow color_row {
+                    title: _("Color Tag");
+                    subtitle: _("Accent color for this collection");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Blue",
+                            "Teal",
+                            "Green",
+                            "Orange",
+                            "Red",
+                            "Purple",
+                        ]
+                    };
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button add_button {
+                label: _("Add");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

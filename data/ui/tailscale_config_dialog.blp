@@ -1,0 +1,99 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarTailscaleConfigDialog: Adw.Dialog {
+    content-width: 520;
+    content-height: 440;
+    title: _("Configure Tailscale Funnel");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Sandboxed Tailscale Daemon");
+
+                Adw.ActionRow account_row {
+                    title: _("Account Status");
+                    subtitle: _("Not signed in");
+
+                    [suffix]
+                    Gtk.Box {
+                        orientation: horizontal;
+                        spacing: 6;
+
+                        Gtk.Button open_url_button {
+                            label: _("Open Link");
+                            visible: false;
+                            valign: center;
+                        }
+
+                        Gtk.Button login_button {
+                            label: _("Sign In");
+                            valign: center;
+
+                            styles [
+                                "suggested-action",
+                            ]
+                        }
+
+                        Gtk.Button logout_button {
+                            label: _("Sign Out");
+                            visible: false;
+                            valign: center;
+
+                            styles [
+                                "destructive-action",
+                            ]
+                        }
+                    }
+                }
+
+                Adw.ComboRow auth_method_row {
+                    title: _("Authentication Method");
+                    subtitle: _("Choose browser sign-in or auth key");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Browser Sign-In",
+                            "Auth Key",
+                        ]
+                    };
+                }
+
+                Adw.PasswordEntryRow authkey_entry {
+                    title: _("Auth Key (tskey-auth-...)");
+                    visible: false;
+
+                    [suffix]
+                    Gtk.Button connect_key_button {
+                        label: _("Connect");
+                        sensitive: false;
+                        valign: center;
+
+                        styles [
+                            "suggested-action",
+                        ]
+                    }
+                }
+
+                Adw.EntryRow hostname_entry {
+                    title: _("Device Hostname");
+                    text: "sonar";
+                }
+
+                Adw.ActionRow help_row {
+                    title: _("Tailscale Admin Console");
+                    subtitle: _("Enable MagicDNS, HTTPS, and Funnel");
+                    activatable: true;
+
+                    [suffix]
+                    Gtk.Image {
+                        icon-name: "adw-external-link-symbolic";
+                    }
+                }
+            }
+        };
+    };
+}

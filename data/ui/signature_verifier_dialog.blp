@@ -1,0 +1,103 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarSignatureVerifierDialog: Adw.Dialog {
+    content-width: 500;
+    content-height: 500;
+    title: _("Verify Webhook Signature");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        [top]
+        Adw.Banner result_banner {
+            revealed: false;
+            title: _("Signature check result");
+        }
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Verification Parameters");
+
+                Adw.ComboRow provider_row {
+                    title: _("Provider / Algorithm");
+                    subtitle: _("Preset or HMAC algorithm");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "GitHub (HMAC-SHA256)",
+                            "Stripe (t=,v1=)",
+                            "HMAC-SHA256",
+                            "HMAC-SHA1",
+                            "HMAC-SHA512",
+                        ]
+                    };
+                }
+
+                Adw.EntryRow header_entry {
+                    title: _("Signature Header");
+                    text: "X-Hub-Signature-256";
+                }
+
+                Adw.EntryRow prefix_entry {
+                    title: _("Signature Prefix");
+                    text: "sha256=";
+                }
+
+                Adw.PasswordEntryRow secret_entry {
+                    title: _("Shared Secret");
+                }
+            }
+
+            Adw.PreferencesGroup {
+                title: _("Automatic Profile");
+
+                Adw.ExpanderRow {
+                    title: _("Save as Automatic Profile");
+                    subtitle: _("Store secret in Keyring for future webhooks");
+
+                    Adw.EntryRow profile_name_entry {
+                        title: _("Profile Name");
+                    }
+
+                    Adw.EntryRow path_pattern_entry {
+                        title: _("Path Pattern");
+                        text: "*";
+                    }
+
+                    Adw.ActionRow {
+                        title: _("Save Profile");
+                        subtitle: _("Verify matching incoming webhooks automatically");
+
+                        [suffix]
+                        Gtk.Button save_profile_button {
+                            icon-name: "document-save-symbolic";
+                            tooltip-text: _("Save Profile");
+                            valign: center;
+
+                            styles [
+                                "flat",
+                            ]
+                        }
+                    }
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button verify_button {
+                label: _("Verify");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build and Test Flatpak
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: sonar-devel.flatpak
+          manifest-path: packaging/io.github.tobagin.sonar.devel.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+          run-tests: true

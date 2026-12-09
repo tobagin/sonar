@@ -82,8 +82,7 @@ namespace Sonar {
             out_error = null;
             string clean = path.strip();
 
-            info("validate_path called with: '%s' (cleaned: '%s')", path, clean);
-            info("security_manager is null: %s", (security_manager == null).to_string());
+            debug("validate_path called with: '%s' (cleaned: '%s')", path, clean);
 
             if (clean.length == 0) {
                 out_path = "/";
@@ -99,7 +98,7 @@ namespace Sonar {
             // Use SecurityManager path validation
             if (security_manager != null) {
                 bool result = security_manager.validate_path(clean);
-                info("SecurityManager.validate_path('%s') returned: %s", clean, result.to_string());
+                debug("SecurityManager.validate_path('%s') returned: %s", clean, result.to_string());
                 if (!result) {
                     warning("Path validation failed for: %s", clean);
                     out_error = "Path contains invalid or dangerous characters (path traversal attempt)";

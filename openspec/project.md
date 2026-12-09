@@ -1,147 +1,74 @@
 # Project Context
 
 ## Purpose
-Sonar is a modern desktop webhook inspector for developers. It provides a native GTK4 application with a beautiful, intuitive interface for capturing and inspecting webhook requests during development. The application creates public URLs via ngrok integration, captures incoming webhooks in real-time, and provides detailed inspection tools for headers, body content, and metadata.
+Sonar is a modern desktop webhook inspector for developers. It provides a native GTK4/Libadwaita application and headless `sonar-cli` companion for capturing, inspecting, mocking, replaying, and forwarding webhook requests during development.
 
 **Key Goals:**
 - Simplify webhook debugging and testing during development
-- Provide instant public URLs for webhook testing without complex setup
-- Offer real-time webhook capture with detailed inspection capabilities
+- Support pluggable public tunnel providers (`ngrok`, `cloudflared`, `tailscale`) plus local/LAN capture
+- Offer real-time webhook capture with syntax-highlighted inspection, provider detection, and signature verification
 - Deliver a native GNOME experience with modern GTK4 and Libadwaita
-- Support advanced features like request replay, comparison, filtering, and forwarding
+- Support rule-based mocking, editable request replay, schema inference, codegen, and CLI/MCP automation
 
 ## Tech Stack
 
 **Core Technologies:**
-- **Vala** - Primary programming language for the application
-- **GTK4 4.8+** - UI toolkit for building the native desktop interface
-- **Libadwaita 1.4+** - GNOME design patterns and modern UI components
-- **Blueprint** - Modern UI definition language (compiles to GTK XML)
-- **Meson** - Build system (>= 1.0.0)
+- **Vala** (`0.56.19+`, `--target-glib=2.84`) - Primary programming language
+- **GTK4** (`>= 4.16`) - UI toolkit for the native desktop interface
+- **Libadwaita** (`>= 1.8`) - GNOME design patterns and modern adaptive UI components
+- **GtkSourceView 5** (`>= 5.12`) - Syntax-highlighted payload and response editors/viewers
+- **Blueprint** (`blueprint-compiler`) - Modern UI definition language (compiles to GTK XML)
+- **Meson** (`>= 1.0.0`) - Build system
 
 **Key Libraries:**
-- **libsoup 3.0+** - HTTP server and client library for webhook handling
-- **json-glib 1.6+** - JSON parsing and serialization
-- **libgee 0.8+** - Collection library for data structures
-- **GIO 2.0** - Input/output and application framework
+- **libsoup 3.0** (`>= 3.4`) - HTTP/WebSocket server and client library
+- **json-glib 1.0** (`>= 1.8`) - JSON parsing and serialization
+- **libgee 0.8** (`>= 0.20`) - Collection library for data structures
+- **GIO 2.0** (`>= 2.84`) - Input/output, GSettings, and application framework
+- **libsecret-1** (`>= 0.21`) - GNOME Keyring encrypted credential storage
+
+**Architecture Separation (`src/meson.build`):**
+- **`libsonar-core`**: Headless static library containing models, managers, tunnel providers, validation/export/import/signature/schema utilities (no GTK dependency)
+- **`libsonar-ui`**: Desktop UI library depending on `libsonar-core`, GTK4, Libadwaita, and GtkSourceView 5 (`MainWindow`, components, dialogs, row/inspector widgets)
+- **`sonar`**: Desktop GTK4/Libadwaita application binary
+- **`sonar-cli`**: Headless CLI & local MCP server binary built on `libsonar-core`
 
 **Distribution:**
 - **Flatpak** - Primary distribution method (sandboxed via Flathub)
-- **GNOME Platform 49** - Runtime environment
-- **ngrok** - Bundled for tunnel creation
+- **GNOME Platform 51** - Runtime environment (`org.gnome.Platform//51` / `org.gnome.Sdk//51`)
+- **ngrok** (`3.39.13`) & **cloudflared** (`2026.12.0`) - Bundled tunnel binaries
 
 ## Project Conventions
 
 ### Code Style
-- **File Size Limit**: No file should exceed 500 lines of code
-- **Modular Organization**: Code organized by feature/responsibility in separate files:
-  - `application.vala` - Application entry point
-  - `main_window.vala` - Main window implementation
-  - `server.vala` - Webhook server (libsoup)
-  - `tunnel.vala` - Ngrok tunnel management
-  - `models.vala` - Data models
-  - `request_row.vala` - Request list item widget
-  - `preferences_dialog.vala` - Settings dialog
-  - `statistics_dialog.vala` - Analytics dashboard
-  - `shortcuts_dialog.vala` - Keyboard shortcuts window
-- **Naming**: Follow Vala/GObject naming conventions (snake_case for methods, PascalCase for classes)
-- **Documentation**: All public methods and classes should have doc comments
-- **UI Files**: Use Blueprint (.blp) files for UI definitions, not hand-written XML
+- **File Size Limit**: No Vala source file should exceed 500 lines of code
+- **Compiler Hygiene**: Builds MUST compile with zero Vala compiler warnings
+- **Modular Organization**: Code organized by feature/responsibility in `src/models/`, `src/managers/`, `src/components/`, `src/dialogs/`, `src/utils/`, and `src/cli/`
+- **Naming**: Follow `openspec/specs/vala-naming` (PascalCase filenames matching primary class, `snake_case` methods, `PascalCase` classes)
+- **Documentation**: Public methods and classes should have doc comments
+- **UI Files**: Use Blueprint (`.blp`) files in `data/ui/`, compiled via `data/ui/meson.build`
 
 ### Architecture Patterns
-- **GNOME Application Pattern**: Follows GtkApplication and Adwaita best practices
-- **Model-View Separation**: Data models separated from UI components
-- **Signal-Based Communication**: GTK signals for component communication
-- **Persistent Storage**: JSON file-based storage for request history and templates
-- **Async Operations**: Non-blocking I/O for network operations using GLib async patterns
-- **Sandboxed Design**: Flatpak-compatible with minimal required permissions
-- **Configuration Management**: GSettings/GSchema for user preferences
-
-**Key Components:**
-- **Server** (libsoup): Runs local HTTP server to receive webhooks
-- **Tunnel** (ngrok): Manages public URL tunneling
-- **Request Storage**: Persistent JSON-based history
-- **UI Components**: Accordion-style request list with detailed inspection views
+- **GNOME Application Pattern**: Follows `Adw.Application`, `Adw.ApplicationWindow`, and `Adw.Dialog` best practices
+- **Headless/UI Separation**: Core logic never imports `Gtk`, `Adw`, or `GtkSource`
+- **Model-View Separation**: Data models and storage separated from UI components
+- **Signal-Based Communication**: GLib/GTK signals and post-construction component initialization to prevent GObject circular references
+- **Persistent Storage**: Atomic JSON file storage in `$XDG_DATA_HOME/sonar/` and `GSettings`
+- **Encrypted Secrets**: Auth tokens and webhook secrets stored via `libsecret` in GNOME Keyring
 
 ### Testing Strategy
-- **Unit Tests**: Use Pytest for testing new features and logic
-- **Test Coverage Requirements**:
-  - At least 1 test for expected use case
-  - 1 edge case test
-  - 1 failure case test
-- **Test Organization**: Tests in `/tests` folder mirroring main app structure
-- **Manual Testing**: Test on multiple Linux distributions before release
-- **Integration Testing**: Verify ngrok integration and webhook capture flows
+- **Unit & Integration Tests**: Written in Vala using GLib Test (`GLib.Test`) and executed with `meson test` (`tests/meson.build`)
+- **Test Isolation**: All storage/config tests pass temporary directories so host user data is never mutated
+- **Metadata Validation**: `desktop-file-validate`, `glib-compile-schemas --strict`, and `appstreamcli validate --no-net`
+- **Flatpak SDK Verification**: Build and test inside `org.gnome.Sdk//51` (`--share=network` for loopback HTTP tests)
 
 ### Git Workflow
 - **Main Branch**: `main` (stable releases)
-- **Development Profile**: Build with `--dev` flag for development builds (app ID: `io.github.tobagin.sonar.Devel`)
-- **Version**: Currently v2.1.0 (tracked in meson.build)
-- **Build Scripts**: Use `./scripts/build.sh` for production and `./scripts/build.sh --dev` for development
-- **Commit Conventions**: Descriptive commits with context (see recent history for examples)
-- **Release Process**: Tag releases, update metainfo, build Flatpak manifest
+- **Development Profile**: `-Dprofile=development` (`io.github.tobagin.sonar.Devel`)
+- **Build Scripts**: `./scripts/build.sh` (production Flatpak) and `./scripts/build.sh --dev` (development Flatpak)
+- **CI**: `.github/workflows/ci.yml` runs Meson configure, compile, and `meson test` on pushes and PRs
 
-## Domain Context
-
-**Webhook Development Workflow:**
-- Developers need public URLs to test webhooks from external services (GitHub, Stripe, etc.)
-- ngrok provides temporary public URLs that tunnel to local servers
-- Webhooks arrive as HTTP POST/GET/etc. requests with various content types (JSON, XML, form data)
-- Common testing scenarios include comparing webhook payloads, replaying requests, and forwarding to multiple endpoints
-
-**Desktop Linux Environment:**
-- GNOME desktop environment with Wayland/X11 support
-- Flatpak sandbox requires network access permission
-- Native integration with GNOME design (dark mode, keyboard shortcuts, etc.)
-- ngrok binary bundled in Flatpak for seamless experience
-
-**Request Inspection Needs:**
-- View full HTTP request (method, path, headers, body, query params)
-- Copy data in multiple formats (JSON, cURL, HTTP)
-- Filter and search through request history
-- Compare differences between webhook payloads
-- Export requests for documentation or debugging
-
-## Important Constraints
-
-**Technical Constraints:**
-- **File Size**: No source file should exceed 500 lines
-- **GTK/Vala Ecosystem**: Must use GObject patterns and GTK conventions
-- **Flatpak Sandboxing**: Limited filesystem access, must request permissions
-- **ngrok Dependency**: Requires ngrok binary and valid auth token
-- **GNOME Runtime**: Tied to GNOME Platform release cycle (currently 49)
-- **Network Access**: Requires network permission for server and ngrok
-
-**Design Constraints:**
-- Must follow Libadwaita design patterns and Human Interface Guidelines
-- Accordion UI: Only one request expanded at a time for focus
-- Keyboard shortcut support required for power users
-- Responsive to both mouse and keyboard-driven workflows
-
-**License:**
-- GPL-3.0-or-later - Must maintain open source compatibility
-
-## External Dependencies
-
-**Critical External Services:**
-- **ngrok** (https://ngrok.com)
-  - Purpose: Creates secure public tunnels to local webhook server
-  - Integration: Bundled in Flatpak, managed via CLI spawning
-  - Requirement: Users must obtain free auth token from ngrok.com
-  - Version: v3 stable (Linux AMD64)
-
-**Build-Time Dependencies:**
-- Vala compiler (valac)
-- Meson build system (>= 1.0.0)
-- Blueprint compiler (for .blp UI files)
-- GTK4, Libadwaita, libsoup, json-glib, libgee development headers
-
-**Runtime Dependencies:**
-- GNOME Platform 49 (via Flatpak)
-- ngrok binary (bundled in Flatpak package)
-
-**Development Tools:**
-- Git for version control
-- GitHub for repository hosting and issue tracking
-- Flatpak Builder for packaging
-- GNOME Builder (optional, for integrated development)
+## Constraints
+- **File Size**: Every `.vala` file `<= 500` lines
+- **Flatpak Sandboxing**: Network access via `--share=network`, secrets via `--talk-name=org.freedesktop.secrets`, files via portals
+- **License**: GPL-3.0-or-later

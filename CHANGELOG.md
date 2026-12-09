@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-09
+
+### Added
+- **Workbench Inspector**: Adaptive `Adw.NavigationSplitView` desktop/mobile layout, theme-synced `GtkSourceView` syntax highlighting, collapsible `JsonTreeView`, automatic URL-form/Base64/JWT decoder (`PayloadDecoder`), editable `RequestComposerDialog` with `{{uuid}}`/`{{timestamp}}` template expansion, and `BulkReplayDialog`.
+- **Provider & Signature Intelligence**: `ProviderDetector` badges for GitHub, Stripe, Shopify, Slack, Linear, Discord, and Twilio plus Keyring-backed HMAC `SignatureProfile` management and manual verification.
+- **Mock & Chaos Engine**: Ordered conditional `MockRule` engine with glob/regex path, header, and JSON matchers, `MockTemplateEngine` interpolation, non-blocking async delays, and chaos retry sequences.
+- **Pluggable Tunnel Providers**: Unified `TunnelProvider` interface with zero-signup `CloudflaredProvider` (`cloudflared` 2026.12.0), sandboxed `TailscaleProvider` + `TailscaleDaemon` (`tailscale`/`tailscaled` 1.106.4 with browser sign-in and auth key support), offline `LocalProvider` (loopback + LAN IPv4), `NgrokProvider` (`ngrok` 3.39.13 with static domains/regions/profiles), and a header-bar provider switcher with guided provider setup.
+- **Forwarding, Schema Codegen & Automation (`sonar-cli`)**: Ordered `ForwardRule` path-routing and downstream `ForwardResult` latency/status capture, `SchemaAnalyzer` drift detection, `CodeGenerator` (TypeScript, Python, Go, Rust, Vala), and headless `sonar-cli` (`capture`, `replay`, `export`, `assert`, and JSON-RPC 2.0 stdio `mcp` server).
+- **Desktop Polish, Privacy & Protocols**: `PrivacyRedactor` masking for UI and exports, `RequestCollection` + color tags + retention policies preserving starred requests, configurable background `GNotification` alerts, Light/Dark/System `ThemeManager`, and `libsoup-3.0` WebSocket (`/ws`) + `text/event-stream` SSE frame capture and inspection.
+
+### Changed
+- **Platform & Build**: Updated dependency baseline for GNOME 51 SDK (`gtk4 >= 4.16`, `libadwaita-1 >= 1.8`, `gio-2.0 >= 2.84`, `gtksourceview-5 >= 5.12`), split headless `libsonar-core` from `libsonar-ui`, migrated `appstream-util` to `appstreamcli validate --no-net`, migrated `MockResponseDialog` to `Adw.Dialog`, and wired GitHub Actions CI.
+- **UI/UX Refinements**: Reorganized Preferences (`General`, `Tunnel`, `Forwarding`, `Desktop`, `Privacy`), list-and-dialog CRUD editors, unified modal dialogs with top-right close button and bottom action headerbar, bottom active-tunnel stop banner, local port-in-use detection with automatic free-port suggestion, and updated About dialog (`Thiago Fernandes`, `John Peter Sa` translator credit, and v3.0.0 acknowledgements).
+
+### Fixed
+- **Core Regressions & Test Hygiene**: Restored live `StatisticsDialog` and multi-format `ExportDialog` (JSON/HAR/CSV/cURL), fixed History delete/search/time filters and live server port rebinding, fixed stale security/signature test assertions, and eliminated all Vala compiler warnings.
+
+### Security
+- **Privacy & Credentials**: Added opt-in sensitive data redaction across UI inspection and exports while keeping shared secrets and ngrok tokens stored exclusively in GNOME Keyring via `libsecret-1`.
+
 ## [2.6.1] - 2026-11-27
 
 ### Changed

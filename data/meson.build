@@ -33,9 +33,9 @@ install_data(metainfo_file_configured,
 )
 
 # Validate MetaInfo file
-appstream_util = find_program('appstream-util', required: false)
-if appstream_util.found()
-  test('validate-metainfo', appstream_util, args: ['validate-relax', metainfo_file_configured])
+appstreamcli = find_program('appstreamcli', required: false)
+if appstreamcli.found()
+  test('validate-metainfo', appstreamcli, args: ['validate', '--no-net', '--explain', metainfo_file_configured])
 endif
 
 # GSchema
@@ -52,7 +52,14 @@ install_data(gschema_file,
 # Compile GSchema for testing
 compile_schemas = find_program('glib-compile-schemas', required: false)
 if compile_schemas.found()
-  test('validate-schema', compile_schemas, args: ['--strict', '--dry-run', meson.current_source_dir()])
+  compiled_schemas = custom_target(
+    'gschemas.compiled',
+    input: gschema_file,
+    output: 'gschemas.compiled',
+    command: [compile_schemas, meson.current_build_dir()],
+    build_by_default: true,
+  )
+  test('validate-schema', compile_schemas, args: ['--strict', '--dry-run', meson.current_build_dir()], depends: compiled_schemas)
 endif
 
 # Resources

@@ -1,0 +1,105 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarNgrokConfigDialog: Adw.Dialog {
+    content-width: 520;
+    content-height: 480;
+    title: _("Configure ngrok");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Authentication");
+
+                Adw.PasswordEntryRow auth_token_entry {
+                    title: _("Auth Token (from ngrok.com dashboard)");
+                }
+
+                Adw.ActionRow help_row {
+                    title: _("Get ngrok auth token");
+                    subtitle: _("Create a free token at ngrok.com");
+                    activatable: true;
+                    visible: false;
+
+                    [suffix]
+                    Gtk.Image {
+                        icon-name: "adw-external-link-symbolic";
+                    }
+                }
+
+                Adw.ActionRow {
+                    title: _("Token Actions");
+                    subtitle: _("Save to Keyring or test connection");
+
+                    [suffix]
+                    Gtk.Box {
+                        orientation: horizontal;
+                        spacing: 6;
+
+                        Gtk.Button save_token_button {
+                            icon-name: "document-save-symbolic";
+                            tooltip-text: _("Save Token");
+                            sensitive: false;
+                            valign: center;
+
+                            styles [
+                                "suggested-action",
+                            ]
+                        }
+
+                        Gtk.Button test_token_button {
+                            icon-name: "network-transmit-receive-symbolic";
+                            tooltip-text: _("Test Connection");
+                            sensitive: false;
+                            valign: center;
+
+                            styles [
+                                "flat",
+                            ]
+                        }
+                    }
+                }
+
+                Adw.ActionRow {
+                    title: _("Token Status");
+                    subtitle: _("Authentication token status");
+
+                    [suffix]
+                    Gtk.Label token_status_label {
+                        label: _("No token configured");
+                        valign: center;
+                    }
+                }
+            }
+
+            Adw.PreferencesGroup {
+                title: _("Tunnel Options");
+
+                Adw.EntryRow domain_entry {
+                    title: _("Static Domain (--url, optional)");
+                }
+
+                Adw.ComboRow region_row {
+                    title: _("Edge Region");
+                    subtitle: _("Preferred ngrok edge region");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Auto (Default)",
+                            "us (United States)",
+                            "eu (Europe)",
+                            "ap (Asia/Pacific)",
+                            "au (Australia)",
+                            "sa (South America)",
+                            "jp (Japan)",
+                            "in (India)",
+                        ]
+                    };
+                }
+            }
+        };
+    };
+}

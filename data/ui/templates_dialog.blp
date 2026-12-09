@@ -1,0 +1,195 @@
+using Gtk 4.0;
+using Adw 1;
+using GtkSource 5;
+
+template $SonarTemplatesDialog: Adw.Dialog {
+    content-width: 700;
+    content-height: 560;
+    title: _("Request Templates");
+
+    child: Adw.ToastOverlay toast_overlay {
+        child: Adw.NavigationView nav_view {
+            Adw.NavigationPage list_page {
+                tag: "list";
+                title: _("Request Templates");
+
+                child: Adw.ToolbarView {
+                    [top]
+                    Adw.HeaderBar {
+                        [start]
+                        Gtk.Button new_template_button {
+                            icon-name: "list-add-symbolic";
+                            tooltip-text: _("New Template");
+
+                            styles [
+                                "flat",
+                            ]
+                        }
+                    }
+
+                    content: Gtk.Stack list_stack {
+                        Gtk.StackPage {
+                            name: "empty";
+
+                            child: Adw.StatusPage {
+                                icon-name: "document-properties-symbolic";
+                                title: _("No Saved Templates");
+                                description: _("Save a captured request as a template or create one here to replay it anytime.");
+
+                                child: Gtk.Button empty_create_button {
+                                    label: _("Create Template");
+                                    halign: center;
+
+                                    styles [
+                                        "pill",
+                                        "suggested-action",
+                                    ]
+                                };
+                            };
+                        }
+
+                        Gtk.StackPage {
+                            name: "populated";
+
+                            child: Gtk.ScrolledWindow {
+                                hscrollbar-policy: never;
+
+                                child: Adw.Clamp {
+                                    maximum-size: 660;
+
+                                    child: Gtk.Box {
+                                        orientation: vertical;
+                                        margin-top: 16;
+                                        margin-bottom: 16;
+                                        margin-start: 12;
+                                        margin-end: 12;
+
+                                        Adw.PreferencesGroup {
+                                            title: _("Saved Templates");
+
+                                            Gtk.ListBox templates_list {
+                                                selection-mode: none;
+
+                                                styles [
+                                                    "boxed-list",
+                                                ]
+                                            }
+                                        }
+                                    };
+                                };
+                            };
+                        }
+                    };
+                };
+            }
+
+            Adw.NavigationPage editor_page {
+                tag: "editor";
+                title: _("Edit Template");
+
+                child: Adw.ToolbarView {
+                    [top]
+                    Adw.HeaderBar {}
+
+                    content: Gtk.ScrolledWindow {
+                        hscrollbar-policy: never;
+
+                        child: Adw.PreferencesPage {
+                            Adw.PreferencesGroup {
+                                title: _("Template Details");
+
+                                Adw.EntryRow name_entry {
+                                    title: _("Name");
+                                }
+
+                                Adw.EntryRow desc_entry {
+                                    title: _("Description");
+                                }
+
+                                Adw.ComboRow method_row {
+                                    title: _("HTTP Method");
+
+                                    model: Gtk.StringList {
+                                        strings [
+                                            "POST",
+                                            "GET",
+                                            "PUT",
+                                            "PATCH",
+                                            "DELETE",
+                                        ]
+                                    };
+                                }
+
+                                Adw.EntryRow path_entry {
+                                    title: _("Path");
+                                }
+
+                                Adw.EntryRow content_type_entry {
+                                    title: _("Content-Type");
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Headers (Header: Value per line)");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 120;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    Gtk.TextView headers_view {
+                                        monospace: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                    }
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Body");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 180;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    GtkSource.View body_view {
+                                        monospace: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                        show-line-numbers: true;
+                                        tab-width: 2;
+                                        auto-indent: true;
+                                    }
+                                }
+                            }
+                        };
+                    };
+
+                    [bottom]
+                    Adw.HeaderBar {
+                        show-start-title-buttons: false;
+                        show-end-title-buttons: false;
+
+                        title-widget: Gtk.Button save_template_button {
+                            label: _("Save");
+                            valign: center;
+
+                            styles [
+                                "suggested-action",
+                            ]
+                        };
+                    }
+                };
+            }
+        };
+    };
+}

@@ -1,5 +1,5 @@
 /*
- * Main window for the Sonar webhook inspector.
+ * Main workbench window for the Sonar webhook inspector.
  */
 
 using Gtk;
@@ -8,9 +8,6 @@ using GLib;
 
 namespace Sonar {
 
-    /**
-     * The main application window.
-     */
 #if DEVELOPMENT
     [GtkTemplate (ui = "/io/github/tobagin/sonar/Devel/main_window.ui")]
 #else
@@ -18,13 +15,12 @@ namespace Sonar {
 #endif
     public class MainWindow : Adw.ApplicationWindow {
         [GtkChild] private unowned Adw.ToastOverlay toast_overlay;
-        [GtkChild] private unowned Adw.HeaderBar header_bar;
         [GtkChild] private unowned Button header_history_button;
         [GtkChild] private unowned Button history_button;
         [GtkChild] private unowned Button stop_tunnel_button;
-        [GtkChild] private unowned Button header_stop_button;
-        [GtkChild] private unowned MenuButton primary_menu_button;
+        [GtkChild] private unowned MenuButton provider_menu_button;
         [GtkChild] private unowned Adw.Banner status_banner;
+        [GtkChild] private unowned Adw.Banner stop_tunnel_banner;
         [GtkChild] private unowned Stack main_stack;
         [GtkChild] private unowned StatusPage empty_page;
         [GtkChild] private unowned Box tunnel_controls;
@@ -32,10 +28,14 @@ namespace Sonar {
         [GtkChild] private unowned Box start_tunnel_container;
         [GtkChild] private unowned Button start_tunnel_button;
         [GtkChild] private unowned Gtk.Spinner tunnel_spinner;
+        [GtkChild] private unowned Button copy_url_button;
         [GtkChild] private unowned Label url_label;
         [GtkChild] private unowned Button clear_button;
-        // Requests filter UI
         [GtkChild] private unowned Button filter_button;
+        [GtkChild] private unowned ToggleButton bulk_mode_button;
+        [GtkChild] private unowned Revealer bulk_revealer;
+        [GtkChild] private unowned Button bulk_select_all_button;
+        [GtkChild] private unowned Button bulk_replay_button;
         [GtkChild] private unowned Revealer filter_revealer;
         [GtkChild] private unowned SearchEntry requests_search_entry;
         [GtkChild] private unowned DropDown requests_method_filter;
@@ -43,8 +43,9 @@ namespace Sonar {
         [GtkChild] private unowned DropDown requests_time_filter;
         [GtkChild] private unowned ToggleButton starred_only_toggle;
         [GtkChild] private unowned Button clear_filters_button;
+        [GtkChild] private unowned Adw.NavigationSplitView requests_split_view;
         [GtkChild] private unowned ListBox request_list;
-        // History UI
+        [GtkChild] private unowned Box requests_inspector_container;
         [GtkChild] private unowned SearchEntry history_search_entry;
         [GtkChild] private unowned DropDown history_method_filter;
         [GtkChild] private unowned Button clear_history_button;
@@ -52,21 +53,26 @@ namespace Sonar {
         [GtkChild] private unowned Button export_history_button;
         [GtkChild] private unowned Button import_history_button;
         [GtkChild] private unowned Button back_to_requests_button;
+        [GtkChild] private unowned Adw.NavigationSplitView history_split_view;
         [GtkChild] private unowned ListBox history_list;
-        [GtkChild] private unowned Button mobile_stop_button;
+        [GtkChild] private unowned Box history_inspector_container;
         [GtkChild] private unowned Button mobile_history_button;
 
         private RequestStorage storage;
         private WebhookServer server;
         private TunnelManager tunnel_manager;
         private Gee.HashMap<string, RequestRow> request_rows;
-        private RequestRow? currently_expanded_row;
 
+        private FilterManager filter_manager;
+        private HistoryView history_view;
+        private ComparisonManager comparison_manager;
+        private TunnelController tunnel_controller;
+        private RequestInspector requests_inspector;
+        private RequestInspector history_inspector;
 
-        // Batched UI updates for performance
         private Gee.ArrayList<WebhookRequest> pending_requests;
         private uint batch_timeout_id = 0;
-        private const int BATCH_INTERVAL_MS = 100; // Flush every 100ms
+        private const int BATCH_INTERVAL_MS = 100;
 
         construct {
             this.request_rows = new Gee.HashMap<string, RequestRow>();
@@ -81,212 +87,239 @@ namespace Sonar {
             this.server = server;
             this.tunnel_manager = tunnel_manager;
 
-            this._setup_ui();
+            this.set_default_size(1080, 680);
             this._initialize_components();
             this._connect_signals();
             this._update_ui_state();
-            this._update_tunnel_ui(this.tunnel_manager.get_status());
-        }
-
-        private void _setup_ui() {
-            // UI is now loaded from template
-            // Just configure what's needed
-            this.set_default_size(900, 600);
-
-            // Configure banner signal
-            this.status_banner.button_clicked.connect(this._on_banner_button_clicked);
+            this.tunnel_controller.update_ui_state();
         }
 
         private void _initialize_components() {
-            // TEMPORARY: Components disabled due to circular reference issues
-            // TODO: Fix component initialization to avoid passing 'this' during construction
-            // The issue is that passing MainWindow to components before GObject construction
-            // completes causes infinite recursion in the GObject type system.
+            this.requests_inspector = new RequestInspector();
+            this.requests_inspector.set_storage(this.storage);
+            this.requests_inspector.set_collection_manager(this.server.collection_manager);
+            this.requests_inspector_container.append(this.requests_inspector);
+            this._wire_inspector(this.requests_inspector, false);
 
-            // For now, all component functionality is inline in MainWindow
-            // This maintains all features while avoiding the crash
+            this.history_inspector = new RequestInspector();
+            this.history_inspector.set_storage(this.storage);
+            this.history_inspector.set_collection_manager(this.server.collection_manager);
+            this.history_inspector.set_history_mode(true);
+            this.history_inspector_container.append(this.history_inspector);
+            this._wire_inspector(this.history_inspector, true);
+
+            this.filter_manager = new FilterManager(
+                this.requests_search_entry,
+                this.requests_method_filter,
+                this.requests_content_type_filter,
+                this.requests_time_filter,
+                this.starred_only_toggle,
+                this.storage,
+                this.request_rows
+            );
+
+            this.history_view = new HistoryView(
+                this.history_list,
+                this.history_search_entry,
+                this.history_method_filter,
+                this,
+                this.storage
+            );
+            this.history_view.show_toast.connect((msg, timeout) => this.show_toast(msg, timeout));
+            this.history_view.export_requested.connect(() => this.export_requests(true));
+            this.history_view.request_selected.connect((req) => {
+                this.history_inspector.show_request(req);
+                this.history_split_view.set_show_content(true);
+            });
+            this.history_view.history_item_deleted.connect((req_id) => {
+                var cur = this.history_inspector.get_current_request();
+                if (cur != null && cur.id == req_id) {
+                    this.history_inspector.show_request(null);
+                }
+            });
+
+            this.comparison_manager = new ComparisonManager(this, this.request_rows);
+            this.comparison_manager.show_toast.connect((msg, timeout) => this.show_toast(msg, timeout));
+            this.comparison_manager.comparison_state_changed.connect(() => {
+                bool has_sel = this.comparison_manager.get_comparison_request() != null;
+                this.requests_inspector.update_compare_label(has_sel);
+                this.history_inspector.update_compare_label(has_sel);
+            });
+
+            this.tunnel_controller = new TunnelController(
+                this.status_banner, this.empty_page, this.setup_token_button,
+                this.start_tunnel_container, this.start_tunnel_button, this.tunnel_spinner,
+                this.copy_url_button, this.stop_tunnel_button, this.stop_tunnel_banner,
+                this.tunnel_controls, this.url_label,
+                this.tunnel_manager, this.server, this.storage
+            );
+            this.tunnel_controller.copy_url_clicked.connect(this.copy_tunnel_url);
+            this.tunnel_controller.show_preferences_dialog.connect(this._open_preferences);
+            this.tunnel_controller.show_error_dialog.connect(this._show_error_dialog);
+            this.tunnel_controller.port_in_use_detected.connect(this._show_port_in_use_dialog);
+            this.tunnel_controller.bind_provider_switcher(this.provider_menu_button, this, this);
+        }
+
+        private void _wire_inspector(RequestInspector inspector, bool history_mode) {
+            inspector.toast_requested.connect((msg) => this.show_toast(msg));
+            inspector.edit_replay_requested.connect((req) => {
+                var dialog = new RequestComposerDialog(req, this.storage, this.server.get_port());
+                dialog.notify_message.connect((msg) => this.show_toast(msg));
+                dialog.present(this);
+            });
+            inspector.compare_requested.connect((req) => {
+                if (this.comparison_manager.get_comparison_request() == null) {
+                    this.comparison_manager.select_for_comparison(req);
+                } else {
+                    this.comparison_manager.compare_with_selected(req);
+                }
+            });
+            inspector.save_template_requested.connect((req) => {
+                TemplatesDialog.prompt_save_from_request(this, this.storage, req, (msg) => this.show_toast(msg));
+            });
+            inspector.metadata_changed.connect((req) => {
+                var row = this.request_rows.get(req.id);
+                if (row != null) row.refresh_subtitle();
+                this.filter_manager.apply_filters();
+            });
+            inspector.verify_signature_requested.connect((req) => {
+                var dialog = new SignatureVerifierDialog(req, this.server.signature_manager);
+                dialog.verification_updated.connect((status, profile) => {
+                    inspector.refresh_signature_badge();
+                    var row = this.request_rows.get(req.id);
+                    if (row != null) row.update_signature_badge();
+                });
+                dialog.present(this);
+            });
+            inspector.starred_toggled.connect((req) => {
+                this.on_request_starred_changed(req);
+                var row = this.request_rows.get(req.id);
+                if (row != null) row.update_starred_state();
+            });
+            if (history_mode) {
+                inspector.delete_requested.connect((req) => this.delete_from_history(req.id));
+            }
         }
 
         private void _connect_signals() {
-            // Tunnel button signals
-            this.start_tunnel_button.clicked.connect(() => {
-                this.toggle_tunnel();
-            });
-            this.stop_tunnel_button.clicked.connect(() => {
-                this.toggle_tunnel();
-            });
-            this.header_stop_button.clicked.connect(() => {
-                this.toggle_tunnel();
-            });
-            this.setup_token_button.clicked.connect(() => {
-                this._on_setup_token_clicked();
-            });
-            this.mobile_stop_button.clicked.connect(() => {
-                this.toggle_tunnel();
-            });
-
-            // Button signals
-            this.clear_button.clicked.connect(this._on_clear_requests_clicked);
-            this.header_history_button.clicked.connect(this._on_history_button_clicked);
-            this.history_button.clicked.connect(this._on_history_button_clicked);
-            this.mobile_history_button.clicked.connect(this._on_history_button_clicked);
-            this.clear_history_button.clicked.connect(() => {
-                this._show_clear_history_confirmation();
-            });
-            this.history_stats_button.clicked.connect(() => {
-                this._show_toast("Statistics feature temporarily disabled");
-            });
-
-            // Filter signals
-            this.filter_button.clicked.connect(this._on_filter_button_clicked);
-            this.clear_filters_button.clicked.connect(() => {
-                this._clear_all_filters();
-            });
-
-            // Connect filter change signals
-            this.requests_search_entry.search_changed.connect(this._apply_filters);
-            this.requests_method_filter.notify["selected"].connect(this._apply_filters);
-            this.requests_content_type_filter.notify["selected"].connect(this._apply_filters);
-            this.requests_time_filter.notify["selected"].connect(this._apply_filters);
-            this.starred_only_toggle.toggled.connect(this._apply_filters);
-            this.export_history_button.clicked.connect(() => {
-                this.export_requests();
-            });
+            this.clear_button.clicked.connect(this._show_clear_requests_confirmation);
+            this.header_history_button.clicked.connect(this.view_history);
+            this.history_button.clicked.connect(this.view_history);
+            this.mobile_history_button.clicked.connect(this.view_history);
+            this.clear_history_button.clicked.connect(() => this.history_view.show_clear_confirmation());
+            this.history_stats_button.clicked.connect(() => this.history_view.show_statistics());
+            this.export_history_button.clicked.connect(() => this.export_requests(true));
             this.import_history_button.clicked.connect(this.import_history);
-            this.back_to_requests_button.clicked.connect(this._on_back_to_requests_clicked);
+            this.back_to_requests_button.clicked.connect(this._show_requests_or_empty);
 
-            // Storage signals
+            this.filter_button.clicked.connect(() => {
+                this.filter_revealer.set_reveal_child(!this.filter_revealer.get_reveal_child());
+            });
+            this.clear_filters_button.clicked.connect(() => this.filter_manager.clear_filters());
+
+            this.bulk_mode_button.toggled.connect(this._on_bulk_mode_toggled);
+            this.bulk_select_all_button.clicked.connect(this._select_all_visible_rows);
+            this.bulk_replay_button.clicked.connect(this._open_bulk_replay);
+
             this.storage.request_added.connect(this._on_request_added);
             this.storage.requests_cleared.connect(this._on_requests_cleared);
+            this.storage.history_changed.connect(this._update_ui_state);
+            this.server.request_forwarded.connect((req) => {
+                Idle.add(() => {
+                    var cur = this.requests_inspector.get_current_request();
+                    if (cur != null && cur.id == req.id) this.requests_inspector.refresh_forwarding_results();
+                    return Source.REMOVE;
+                });
+            });
+            this.server.ws_frame_received.connect((req, frame) => {
+                Idle.add(() => {
+                    var cur = this.requests_inspector.get_current_request();
+                    if (cur != null && cur.id == req.id) this.requests_inspector.refresh_stream();
+                    return Source.REMOVE;
+                });
+            });
 
-            // Server signals
-            this.server.request_received.connect(this._on_server_request_received);
-
-            // Window signals
-            this.close_request.connect(this._on_close_request);
-
-            // Window actions
+            this.close_request.connect(() => {
+                this.application.quit();
+                return false;
+            });
             this._setup_window_actions();
         }
 
         private void _setup_window_actions() {
-            // Export requests action
             var export_action = new SimpleAction("export-requests", null);
-            export_action.activate.connect(() => {
-                this.export_requests();
-            });
+            export_action.activate.connect(() => this.export_requests(false));
             this.add_action(export_action);
 
-            // Show help overlay action
             var help_action = new SimpleAction("show-help-overlay", null);
             help_action.activate.connect(() => {
-                this._show_keyboard_shortcuts_dialog();
+                var dialog = new ShortcutsDialog();
+                dialog.present(this);
             });
             this.add_action(help_action);
 
-            // Set keyboard shortcut for help overlay
             var app = this.get_application() as Gtk.Application;
             if (app != null) {
                 app.set_accels_for_action("win.show-help-overlay", {"<primary>question"});
+                app.set_accels_for_action("win.export-requests", {"<primary>e"});
             }
+        }
+
+        private void _on_bulk_mode_toggled() {
+            bool active = this.bulk_mode_button.get_active();
+            this.bulk_revealer.set_reveal_child(active);
+            foreach (var row in this.request_rows.values) {
+                row.set_bulk_mode(active);
+            }
+        }
+
+        private void _select_all_visible_rows() {
+            foreach (var row in this.request_rows.values) {
+                if (row.get_visible()) {
+                    row.set_selected_for_bulk(true);
+                }
+            }
+        }
+
+        private void _open_bulk_replay() {
+            var selected = new Gee.ArrayList<WebhookRequest>();
+            foreach (var req in this.storage.get_requests()) {
+                var row = this.request_rows.get(req.id);
+                if (row != null && row.get_selected_for_bulk()) {
+                    selected.add(req);
+                }
+            }
+            if (selected.size == 0) {
+                selected = this.filter_manager.get_filtered_requests();
+            }
+            if (selected.size == 0) {
+                this.show_toast(_("No requests available to replay"));
+                return;
+            }
+            var dialog = new BulkReplayDialog(selected, this.server.get_port());
+            dialog.present(this);
         }
 
         private void _update_ui_state() {
-            // Determine if we have requests
-            bool has_requests = this.storage.count() > 0;
-
-            // Update main stack visibility
             string current_page = this.main_stack.get_visible_child_name() ?? "empty";
             if (current_page != "history") {
-                if (this.storage.count() > 0) {
-                    this.main_stack.set_visible_child_name("requests");
-                } else {
-                    this.main_stack.set_visible_child_name("empty");
-                }
+                this._show_requests_or_empty();
             }
-
-            // Update button sensitivities
             this.clear_button.set_sensitive(this.storage.count() > 0);
             this.clear_history_button.set_sensitive(this.storage.count_history() > 0);
-
         }
 
-        private void _on_banner_button_clicked() {
-            var tunnel_status = this.tunnel_manager.get_status();
-            bool has_auth_token_error = tunnel_status.error != null &&
-                (tunnel_status.error.contains("No NGROK_AUTHTOKEN") ||
-                 tunnel_status.error.contains("auth token"));
-
-            if (has_auth_token_error) {
-                // Show setup token dialog
-                this._on_setup_token_clicked();
-            } else if (tunnel_status.active && tunnel_status.public_url != null) {
-                // Copy URL
-                this._on_copy_url_clicked();
-            } else {
-                // Retry tunnel start
-                this.toggle_tunnel();
-            }
+        private void _show_requests_or_empty() {
+            this.main_stack.set_visible_child_name(this.storage.count() > 0 ? "requests" : "empty");
         }
 
-        private void _on_copy_url_clicked() {
-            var public_url = this.tunnel_manager.get_public_url();
-            if (public_url != null) {
-                var clipboard = this.get_clipboard();
-                clipboard.set_text(public_url);
-
-                // Show toast notification
-                var toast = new Adw.Toast("URL copied to clipboard");
-                toast.set_timeout(2);
-
-                // Find the toast overlay (assuming it exists in the UI)
-                var overlay = this.get_first_child() as Adw.ToastOverlay;
-                if (overlay != null) {
-                    overlay.add_toast(toast);
-                }
-            }
-        }
-
-        private void _on_setup_token_clicked() {
-            var preferences = new PreferencesDialog(this, this.tunnel_manager, this.server);
+        private void _open_preferences() {
+            var preferences = new PreferencesDialog(this, this.tunnel_manager, this.server, this.storage);
             preferences.present(this);
         }
 
-        private void _on_clear_requests_clicked() {
-            this._show_clear_requests_confirmation();
-        }
-
-        private void _on_history_button_clicked() {
-            string current_page = this.main_stack.get_visible_child_name() ?? "empty";
-
-            if (current_page == "history") {
-                // Go back to requests or empty
-                if (this.storage.count() > 0) {
-                    this.main_stack.set_visible_child_name("requests");
-                } else {
-                    this.main_stack.set_visible_child_name("empty");
-                }
-            } else {
-                // Show history
-                this._load_history();
-                this.main_stack.set_visible_child_name("history");
-            }
-        }
-
-        private void _on_back_to_requests_clicked() {
-            // Use the same logic as the history toggle to return to the appropriate main view
-            if (this.storage.count() > 0) {
-                this.main_stack.set_visible_child_name("requests");
-            } else {
-                this.main_stack.set_visible_child_name("empty");
-            }
-        }
-
         private void _on_request_added(WebhookRequest request) {
-            // Add to pending batch
             this.pending_requests.add(request);
-
-            // Schedule batch flush if not already scheduled
             if (this.batch_timeout_id == 0) {
                 this.batch_timeout_id = Timeout.add(BATCH_INTERVAL_MS, () => {
                     this._flush_pending_requests();
@@ -296,300 +329,76 @@ namespace Sonar {
         }
 
         private void _flush_pending_requests() {
-            // Reset timeout
             this.batch_timeout_id = 0;
-
-            // Process all pending requests at once
-            if (this.pending_requests.size == 0) {
-                return;
-            }
+            if (this.pending_requests.size == 0) return;
 
             Idle.add(() => {
+                bool bulk_active = this.bulk_mode_button.get_active();
                 foreach (var request in this.pending_requests) {
-                    var row = new RequestRow(request, this, false); // Not history mode
+                    var row = new RequestRow(request, this, false);
+                    row.set_bulk_mode(bulk_active);
+                    row.row_selected.connect((req) => {
+                        this.requests_inspector.show_request(req);
+                        this.requests_split_view.set_show_content(true);
+                    });
                     this.request_rows[request.id] = row;
                     this.request_list.append(row);
+                    row.set_visible(this.filter_manager.request_matches_filters(request));
 
-                    // Apply filters to the new request
-                    bool should_show = this._request_matches_filters(request);
-                    row.set_visible(should_show);
+                    if (this.requests_inspector.get_current_request() == null && !this.requests_split_view.get_collapsed()) {
+                        this.request_list.select_row(row);
+                        this.requests_inspector.show_request(request);
+                    }
                 }
-
-                // Clear pending list
                 this.pending_requests.clear();
-
                 this._update_ui_state();
+                this.tunnel_controller.update_ui_state();
                 return Source.REMOVE;
             });
         }
 
         private void _on_requests_cleared() {
             Idle.add(() => {
-                // Remove all rows
                 this.request_rows.clear();
-
+                this.requests_inspector.show_request(null);
                 Widget? child = this.request_list.get_first_child();
                 while (child != null) {
                     var next = child.get_next_sibling();
                     this.request_list.remove(child);
                     child = next;
                 }
-
+                this.comparison_manager.clear_selection();
                 this._update_ui_state();
+                this.tunnel_controller.update_ui_state();
                 return Source.REMOVE;
             });
         }
 
-        private void _on_server_request_received(WebhookRequest request) {
-            // Storage will emit request_added signal, which we handle above
-        }
-
-        private bool _on_close_request() {
-            this.application.quit();
-            return false;
-        }
-
         private void _show_error_dialog(string title, string message) {
             var dialog = new Adw.AlertDialog(title, message);
-            dialog.add_response("ok", "OK");
+            dialog.add_response("ok", _("OK"));
             dialog.present(this);
         }
 
-        public void clear_requests() {
-            this.storage.clear();
-        }
-
-        public void copy_tunnel_url() {
-            this._on_copy_url_clicked();
-        }
-
-        public void toggle_tunnel() {
-            var tunnel_status = this.tunnel_manager.get_status();
-            if (tunnel_status.active) {
-                this.tunnel_manager.stop();
-                this._update_tunnel_ui(this.tunnel_manager.get_status());
-            } else {
-                var settings = new GLib.Settings(Config.APP_ID);
-                int port = settings.get_int("forwarded-port");
-                this.tunnel_manager.start_async.begin(port, "http", null, (obj, res) => {
-                    this.tunnel_manager.start_async.end(res);
-                    this._update_tunnel_ui(this.tunnel_manager.get_status());
-                });
-            }
-        }
-
-        private void _update_tunnel_ui(TunnelStatus status) {
-            if (status.active && status.public_url != null) {
-                // Tunnel is running - show banner with URL and copy button
-                this.status_banner.set_title(@"Tunnel active: $(status.public_url)");
-                this.status_banner.set_button_label("Copy URL");
-                this.status_banner.set_revealed(true);
-                this.start_tunnel_container.set_visible(false);
-                this.stop_tunnel_button.set_visible(true);
-                this.header_stop_button.set_visible(true);
-                this.mobile_stop_button.set_visible(true);
-                this.url_label.set_label(status.public_url);
-            } else if (status.error != null) {
-                // Show error in banner
-                this.status_banner.set_title(@"Tunnel error: $(status.error)");
-                if (status.error.contains("authentication") || status.error.contains("token")) {
-                    this.status_banner.set_button_label("Setup Token");
-                    this.setup_token_button.set_visible(true);
-                    this.start_tunnel_container.set_visible(false);
-                } else {
-                    this.status_banner.set_button_label("Retry");
-                    this.setup_token_button.set_visible(false);
-                    this.start_tunnel_container.set_visible(true);
-                }
-                this.status_banner.set_revealed(true);
-                this.stop_tunnel_button.set_visible(false);
-                this.header_stop_button.set_visible(false);
-                this.mobile_stop_button.set_visible(false);
-                this.url_label.set_label("");
-            } else {
-                // Tunnel not running
-                this.status_banner.set_revealed(false);
-                this.start_tunnel_container.set_visible(true);
-                this.stop_tunnel_button.set_visible(false);
-                this.header_stop_button.set_visible(false);
-                this.mobile_stop_button.set_visible(false);
-                this.setup_token_button.set_visible(false);
-                this.url_label.set_label("");
-            }
-        }
-
-        public void refresh_ui() {
-            this._update_ui_state();
-        }
-
-        public void toggle_fullscreen() {
-            if (this.is_fullscreen()) {
-                this.unfullscreen();
-            } else {
-                this.fullscreen();
-            }
-        }
-
-        public void view_history() {
-            this._on_history_button_clicked();
-        }
-
-        public void export_requests() {
-            if (this.storage.count() == 0) {
-                this._show_toast("No requests to export");
-                return;
-            }
-
-            // Simple export as JSON for now
-            var json_array = new Json.Array();
-            var requests = this.storage.get_requests();
-
-            foreach (var request in requests) {
-                json_array.add_element(request.to_json());
-            }
-
-            var generator = new Json.Generator();
-            var root_node = new Json.Node(Json.NodeType.ARRAY);
-            root_node.set_array(json_array);
-            generator.set_root(root_node);
-            generator.pretty = true;
-            generator.indent = 2;
-
-            var json_data = generator.to_data(null);
-
-            // Save to file
-            var file_dialog = new Gtk.FileDialog();
-            file_dialog.set_title("Export Requests");
-            file_dialog.set_initial_name("sonar-requests.json");
-
-            file_dialog.save.begin(this, null, (obj, res) => {
-                try {
-                    var file = file_dialog.save.end(res);
-                    if (file != null) {
-                        file.replace_contents(json_data.data, null, false,
-                                            FileCreateFlags.REPLACE_DESTINATION, null);
-                        this._show_toast("Requests exported successfully");
-                    }
-                } catch (Error e) {
-                    this._show_toast("Export failed: " + e.message);
-                }
-            });
-        }
-
-        public void import_history() {
-            var file_dialog = new Gtk.FileDialog();
-            file_dialog.set_title("Import History");
-            
-            var filters = new GLib.ListStore(typeof(Gtk.FileFilter));
-            
-            var json_filter = new Gtk.FileFilter();
-            json_filter.name = "Sonar JSON";
-            json_filter.add_pattern("*.json");
-            filters.append(json_filter);
-            
-            var har_filter = new Gtk.FileFilter();
-            har_filter.name = "HTTP Archive (HAR)";
-            har_filter.add_pattern("*.har");
-            filters.append(har_filter);
-            
-            var all_filter = new Gtk.FileFilter();
-            all_filter.name = "All Files";
-            all_filter.add_pattern("*");
-            filters.append(all_filter);
-            
-            file_dialog.set_filters(filters);
-
-            file_dialog.open.begin(this, null, (obj, res) => {
-                try {
-                    var file = file_dialog.open.end(res);
-                    if (file != null) {
-                        this._import_file(file);
-                    }
-                } catch (Error e) {
-                    // Ignore cancellation
-                    if (!(e is Gtk.DialogError.CANCELLED)) {
-                        this._show_toast("Import failed: " + e.message);
-                    }
-                }
-            });
-        }
-
-        private void _import_file(File file) {
-            try {
-                // Determine format based on extension or try both
-                string basename = file.get_basename().down();
-                Gee.ArrayList<WebhookRequest> requests;
-
-                if (basename.has_suffix(".har")) {
-                    requests = ImportUtils.import_from_har(file);
-                } else {
-                    // Default to JSON
-                    requests = ImportUtils.import_from_json(file);
-                }
-
-                if (requests.size > 0) {
-                    int count = 0;
-                    foreach (var request in requests) {
-                        this.storage.add_request(request);
-                        count++;
-                    }
-                    this._show_toast(@"Imported $count requests successfully");
-                    this._load_history(); // Refresh view
-                } else {
-                    this._show_toast("No valid requests found in file");
-                }
-            } catch (Error e) {
-                this._show_toast("Error importing file: " + e.message);
-                warning("Import error: %s", e.message);
-            }
-        }
-
-        private void _show_toast(string message, int timeout = 3) {
-            var toast = new Adw.Toast(message);
-            toast.set_timeout(timeout);
-            this.toast_overlay.add_toast(toast);
-        }
-
-        public void delete_from_history(string request_id) {
-            var dialog = new Adw.AlertDialog(
-                _("Delete Request"),
-                _("Are you sure you want to delete this request from history?")
-            );
-
+        private void _show_port_in_use_dialog(int busy_port, int suggested_port) {
+            string body = suggested_port > 0
+                ? @"Another application is already using port $busy_port. Switch Sonar to port $suggested_port and start the tunnel?"
+                : @"Another application is already using port $busy_port. Choose a different port in Preferences.";
+            var dialog = new Adw.AlertDialog(@"Port $busy_port Is Already in Use", body);
             dialog.add_response("cancel", _("Cancel"));
-            dialog.add_response("delete", _("Delete"));
-            dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE);
-            dialog.set_default_response("cancel");
-            dialog.set_close_response("cancel");
-
-            dialog.response.connect((response) => {
-                if (response == "delete") {
-                    // Remove from storage and reload
-                    this._load_history(); // Reload history view
-                    this._show_toast("Request deleted from history");
-                }
-            });
-
-            dialog.present(this);
-        }
-
-        public void handle_request_row_expansion(RequestRow expanding_row, bool is_expanding) {
-            if (is_expanding) {
-                // Close currently expanded row if different from the one being expanded
-                if (this.currently_expanded_row != null && this.currently_expanded_row != expanding_row) {
-                    this.currently_expanded_row.set_expanded(false);
-                }
-                this.currently_expanded_row = expanding_row;
+            dialog.add_response("preferences", _("Change Port…"));
+            if (suggested_port > 0) {
+                dialog.add_response("switch", @"Use Port $suggested_port");
+                dialog.set_response_appearance("switch", Adw.ResponseAppearance.SUGGESTED);
+                dialog.set_default_response("switch");
             } else {
-                // Row is being collapsed
-                if (this.currently_expanded_row == expanding_row) {
-                    this.currently_expanded_row = null;
-                }
+                dialog.set_default_response("preferences");
             }
-        }
-
-        private void _show_keyboard_shortcuts_dialog() {
-            var dialog = new ShortcutsDialog();
+            dialog.set_close_response("cancel");
+            dialog.response.connect((resp) => {
+                if (resp == "switch" && suggested_port > 0) this.tunnel_controller.switch_port_and_start(suggested_port);
+                else if (resp == "preferences") this._open_preferences();
+            });
             dialog.present(this);
         }
 
@@ -598,253 +407,91 @@ namespace Sonar {
                 _("Clear All Requests"),
                 _("Are you sure you want to clear all current requests? This action cannot be undone.")
             );
-
             dialog.add_response("cancel", _("Cancel"));
             dialog.add_response("clear", _("Clear"));
             dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE);
             dialog.set_default_response("cancel");
             dialog.set_close_response("cancel");
-
             dialog.response.connect((response) => {
-                if (response == "clear") {
-                    this.storage.clear();
-                }
+                if (response == "clear") this.storage.clear();
             });
-
             dialog.present(this);
         }
 
-        // Filter functionality
-        private void _on_filter_button_clicked() {
-            bool current_state = this.filter_revealer.get_reveal_child();
-            this.filter_revealer.set_reveal_child(!current_state);
+        public void show_toast(string message, int timeout = 3) {
+            var toast = new Adw.Toast(message);
+            toast.set_timeout(timeout);
+            this.toast_overlay.add_toast(toast);
         }
 
-        // Bookmark/Star functionality
+        public void clear_requests() { this.storage.clear(); }
+
+        public void copy_tunnel_url() {
+            var public_url = this.tunnel_manager.get_public_url();
+            if (public_url != null) {
+                this.get_clipboard().set_text(public_url);
+                this.show_toast(_("URL copied to clipboard"), 2);
+            }
+        }
+
+        public void toggle_tunnel() { this.tunnel_controller.toggle_tunnel(); }
+
+        public void refresh_ui() {
+            this._update_ui_state();
+            this.tunnel_controller.update_ui_state();
+        }
+
+        public void toggle_fullscreen() {
+            if (this.is_fullscreen()) this.unfullscreen();
+            else this.fullscreen();
+        }
+
+        public void view_history() {
+            if ((this.main_stack.get_visible_child_name() ?? "empty") == "history") {
+                this._show_requests_or_empty();
+            } else {
+                this.history_view.load_history();
+                this.main_stack.set_visible_child_name("history");
+            }
+        }
+
+        public void export_requests(bool default_history = false) {
+            var dialog = new ExportDialog(
+                this.storage, this.filter_manager.get_filtered_requests(), default_history
+            );
+            dialog.notify_message.connect((msg) => this.show_toast(msg));
+            dialog.present(this);
+        }
+
+        public void import_history() {
+            this.history_view.import_history();
+        }
+
+        public void delete_from_history(string request_id) {
+            this.history_view.show_delete_item_confirmation(request_id);
+        }
+
         public void on_request_starred_changed(WebhookRequest request) {
-            // The request object is already updated, just trigger a save
-            // Storage will automatically save on next export or app close
-            // For now, we can just log it
-            debug("Request %s starred status changed to: %s", request.id, request.is_starred.to_string());
+            this.storage.update_starred_status(request);
+            this.filter_manager.apply_filters();
+            var cur = this.requests_inspector.get_current_request();
+            if (cur != null && cur.id == request.id) {
+                this.requests_inspector.refresh_star_state();
+            }
+            var hcur = this.history_inspector.get_current_request();
+            if (hcur != null && hcur.id == request.id) {
+                this.history_inspector.refresh_star_state();
+            }
         }
 
-        public void toggle_starred_filter() {
-            // TODO: Implement "show only starred" filter option
-        }
-
-        // Template functionality
         public void save_request_as_template(WebhookRequest request, string name, string description) {
             var template = new RequestTemplate.from_request(request, name, description);
             this.storage.add_template(template);
-            this._show_toast(@"Template '$(name)' saved successfully");
+            this.show_toast(@"Template '$(name)' saved successfully");
         }
 
-        // Comparison functionality
-        private WebhookRequest? comparison_request = null;
-
-        public void select_for_comparison(WebhookRequest request) {
-            this.comparison_request = request;
-            this._show_toast(@"Selected request for comparison: $(request.method) $(request.path)");
-        }
-
-        public void compare_with_selected(WebhookRequest request) {
-            if (this.comparison_request == null) {
-                this._show_toast("No request selected for comparison");
-                return;
-            }
-
-            this._show_comparison_dialog(this.comparison_request, request);
-        }
-
-        public WebhookRequest? get_comparison_request() {
-            return this.comparison_request;
-        }
-
-        // Helper methods for disabled component functionality
-        private void _show_clear_history_confirmation() {
-            var dialog = new Adw.AlertDialog(
-                _("Clear History"),
-                _("Are you sure you want to clear all history? This action cannot be undone.")
-            );
-
-            dialog.add_response("cancel", _("Cancel"));
-            dialog.add_response("clear", _("Clear"));
-            dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE);
-            dialog.set_default_response("cancel");
-            dialog.set_close_response("cancel");
-
-            dialog.response.connect((response) => {
-                if (response == "clear") {
-                    this.storage.clear_history();
-                    this._show_toast("History cleared");
-                }
-            });
-
-            dialog.present(this);
-        }
-
-        private void _load_history() {
-            // Load history items into history_list
-            var history_items = this.storage.get_history();
-
-            // Clear existing items
-            Widget? child = this.history_list.get_first_child();
-            while (child != null) {
-                var next = child.get_next_sibling();
-                this.history_list.remove(child);
-                child = next;
-            }
-
-            // Add history items
-            foreach (var request in history_items) {
-                var row = new RequestRow(request, this, true); // History mode
-                this.history_list.append(row);
-            }
-        }
-
-        // Filter implementation
-        private bool _request_matches_filters(WebhookRequest request) {
-            // Search filter
-            string search_text = this.requests_search_entry.get_text().down();
-            if (search_text.length > 0) {
-                bool matches_search =
-                    request.path.down().contains(search_text) ||
-                    request.method.down().contains(search_text) ||
-                    (request.body != null && request.body.down().contains(search_text));
-
-                if (!matches_search) {
-                    return false;
-                }
-            }
-
-            // Method filter
-            uint method_selected = this.requests_method_filter.get_selected();
-            if (method_selected > 0) {
-                string[] methods = {"GET", "POST", "PUT", "DELETE", "PATCH"};
-                if (method_selected - 1 < methods.length) {
-                    if (request.method != methods[method_selected - 1]) {
-                        return false;
-                    }
-                }
-            }
-
-            // Content type filter
-            uint content_type_selected = this.requests_content_type_filter.get_selected();
-            if (content_type_selected > 0) {
-                string[] content_types = {
-                    "application/json",
-                    "application/x-www-form-urlencoded",
-                    "multipart/form-data",
-                    "text/plain"
-                };
-                if (content_type_selected - 1 < content_types.length) {
-                    string expected_type = content_types[content_type_selected - 1];
-                    string? actual_type = request.headers.get("content-type");
-                    if (actual_type == null || !actual_type.contains(expected_type)) {
-                        return false;
-                    }
-                }
-            }
-
-            // Starred filter
-            if (this.starred_only_toggle.get_active()) {
-                if (!request.is_starred) {
-                    return false;
-                }
-            }
-
-            // Time filter
-            uint time_selected = this.requests_time_filter.get_selected();
-            if (time_selected > 0) {
-                var now = new DateTime.now_local();
-                int64 cutoff_seconds = 0;
-
-                switch (time_selected) {
-                    case 1: // Last 15 minutes
-                        cutoff_seconds = 15 * 60;
-                        break;
-                    case 2: // Last hour
-                        cutoff_seconds = 60 * 60;
-                        break;
-                    case 3: // Last 24 hours
-                        cutoff_seconds = 24 * 60 * 60;
-                        break;
-                }
-
-                if (cutoff_seconds > 0) {
-                    int64 timestamp_int = (int64)request.timestamp;
-                    var request_time = new DateTime.from_unix_local(timestamp_int);
-                    var diff = now.difference(request_time) / 1000000; // Convert to seconds
-                    if (diff > cutoff_seconds) {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        private void _apply_filters() {
-            // Apply filters to all visible requests
-            foreach (var entry in this.request_rows.entries) {
-                var row = entry.value;
-                var request = row.get_request();
-                bool should_show = this._request_matches_filters(request);
-                row.set_visible(should_show);
-            }
-        }
-
-        private void _clear_all_filters() {
-            this.requests_search_entry.set_text("");
-            this.requests_method_filter.set_selected(0);
-            this.requests_content_type_filter.set_selected(0);
-            this.requests_time_filter.set_selected(0);
-            this.starred_only_toggle.set_active(false);
-            this._apply_filters();
-        }
-
-        private void _show_comparison_dialog(WebhookRequest request1, WebhookRequest request2) {
-            var dialog = new Adw.AlertDialog(
-                "Request Comparison",
-                this._build_comparison_text(request1, request2)
-            );
-
-            dialog.add_response("ok", "OK");
-            dialog.present(this);
-        }
-
-        private string _build_comparison_text(WebhookRequest req1, WebhookRequest req2) {
-            var builder = new StringBuilder();
-
-            builder.append("Request 1:\n");
-            builder.append_printf("%s %s\n", req1.method, req1.path);
-            int64 timestamp1 = (int64)req1.timestamp;
-            var time1 = new DateTime.from_unix_local(timestamp1);
-            builder.append_printf("Time: %s\n", time1.format("%Y-%m-%d %H:%M:%S"));
-            builder.append_printf("Body size: %zu bytes\n\n", req1.body != null ? req1.body.length : 0);
-
-            builder.append("Request 2:\n");
-            builder.append_printf("%s %s\n", req2.method, req2.path);
-            int64 timestamp2 = (int64)req2.timestamp;
-            var time2 = new DateTime.from_unix_local(timestamp2);
-            builder.append_printf("Time: %s\n", time2.format("%Y-%m-%d %H:%M:%S"));
-            builder.append_printf("Body size: %zu bytes\n\n", req2.body != null ? req2.body.length : 0);
-
-            builder.append("Differences:\n");
-
-            if (req1.method != req2.method) {
-                builder.append_printf("- Method: %s vs %s\n", req1.method, req2.method);
-            }
-
-            if (req1.path != req2.path) {
-                builder.append_printf("- Path: %s vs %s\n", req1.path, req2.path);
-            }
-
-            if (req1.body != req2.body) {
-                builder.append("- Body differs\n");
-            }
-
-            return builder.str;
+        public SignatureProfileManager get_signature_manager() {
+            return this.server.signature_manager;
         }
     }
 }

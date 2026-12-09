@@ -1,7 +1,7 @@
 project(
     'sonar',
     'vala', 'c',
-    version: '2.6.1',
+    version: '3.0.0',
     meson_version: '>= 1.0.0',
     default_options: [
         'warning_level=1',
@@ -23,14 +23,14 @@ gnome = import('gnome')
 i18n = import('i18n')
 
 # Dependencies
-gtk_dep = dependency('gtk4', version: '>= 4.8')
-adw_dep = dependency('libadwaita-1', version: '>= 1.4')
-gio_dep = dependency('gio-2.0', version: '>= 2.76')
-json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6')
-libsoup_dep = dependency('libsoup-3.0', version: '>= 3.0')
+gtk_dep = dependency('gtk4', version: '>= 4.16')
+adw_dep = dependency('libadwaita-1', version: '>= 1.8')
+gio_dep = dependency('gio-2.0', version: '>= 2.84')
+json_glib_dep = dependency('json-glib-1.0', version: '>= 1.8')
+libsoup_dep = dependency('libsoup-3.0', version: '>= 3.4')
 gee_dep = dependency('gee-0.8', version: '>= 0.20')
-libsecret_dep = dependency('libsecret-1', version: '>= 0.20', required: true)
-gtksource_dep = dependency('gtksourceview-5', version: '>= 5.0')
+libsecret_dep = dependency('libsecret-1', version: '>= 0.21', required: true)
+gtksource_dep = dependency('gtksourceview-5', version: '>= 5.12')
 
 # Build configuration
 cc = meson.get_compiler('c')
@@ -60,7 +60,7 @@ config_vala = configure_file(
 
 # Vala arguments
 vala_args = [
-    '--target-glib=2.78',
+    '--target-glib=2.84',
     '--pkg=posix',
 ]
 
@@ -92,6 +92,7 @@ summary({
 summary({
     'GTK4': gtk_dep.version(),
     'LibAdwaita': adw_dep.version(),
+    'GtkSourceView': gtksource_dep.version(),
     'LibSoup': libsoup_dep.version(),
     'GLib': gio_dep.version(),
     'LibSecret': libsecret_dep.version(),

@@ -1,0 +1,70 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarExportDialog: Adw.Dialog {
+    content-width: 460;
+    content-height: 440;
+    title: _("Export Requests");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Export Options");
+
+                Adw.ComboRow scope_row {
+                    title: _("Request Scope");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "Current Requests",
+                            "Filtered Requests",
+                            "All History",
+                            "Starred Requests",
+                        ]
+                    };
+                }
+
+                Adw.ComboRow format_row {
+                    title: _("Format");
+
+                    model: Gtk.StringList {
+                        strings [
+                            "JSON (.json)",
+                            "HTTP Archive (.har)",
+                            "CSV (.csv)",
+                            "cURL Commands (.sh)",
+                        ]
+                    };
+                }
+
+                Adw.ActionRow count_row {
+                    title: _("Requests Included");
+                    subtitle: "0 requests";
+                }
+
+                Adw.SwitchRow redact_export_switch {
+                    title: _("Redact Sensitive Data");
+                    subtitle: _("Mask authorization headers, secrets, API keys, JWTs, and emails");
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button export_button {
+                label: _("Export");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

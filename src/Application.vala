@@ -17,6 +17,8 @@ namespace Sonar {
         private WebhookServer server;
         private TunnelManager tunnel_manager;
         private SimpleAction copy_url_action;
+        private GLib.Settings? settings;
+        private NotificationManager notification_manager;
         
         public Application() {
             Object(
@@ -33,14 +35,38 @@ namespace Sonar {
             this.server = new WebhookServer(this.storage);
             this.tunnel_manager = new TunnelManager();
 
-            // Start the webhook server
+            var schema_source = SettingsSchemaSource.get_default();
+            if (schema_source != null && schema_source.lookup(Config.APP_ID, true) != null) {
+                this.settings = new GLib.Settings(Config.APP_ID);
+            }
+
+            // Load webhook signature secrets from keyring
+            this.server.signature_manager.load_secrets_async.begin();
+
+            // Apply persisted forwarding settings
+            this._apply_forwarding_settings();
+            ThemeManager.bind_settings(this.settings);
+            this._apply_retention_settings();
+            this.notification_manager = new NotificationManager(
+                this, this.server, this.settings, () => this.window != null && this.window.is_active
+            );
+
+            // Start the webhook server on configured port
+            int port = this.settings != null ? this.settings.get_int("forwarded-port") : 8000;
             try {
-                var settings = new GLib.Settings(Config.APP_ID);
-                int port = settings.get_int("forwarded-port");
                 this.server.start(port, "127.0.0.1");
                 info(@"Webhook server started on http://127.0.0.1:$port");
             } catch (Error e) {
                 critical("Failed to start webhook server: %s", e.message);
+            }
+
+            // Watch port changes for live server rebinding
+            if (this.settings != null) {
+                this.settings.changed["forwarded-port"].connect(() => {
+                    this._restart_server_on_configured_port();
+                });
+                this.settings.changed["retention-days"].connect(this._apply_retention_settings);
+                this.settings.changed["retention-max-count"].connect(this._apply_retention_settings);
             }
 
             this._setup_actions();
@@ -73,15 +99,8 @@ namespace Sonar {
         
         public override void shutdown() {
             info("Shutting down application...");
-            
-            // Stop server and tunnel
-            try {
-                this.server.stop();
-                this.tunnel_manager.stop();
-            } catch (Error e) {
-                critical("Error during shutdown: %s", e.message);
-            }
-            
+            this.server.stop();
+            this.tunnel_manager.kill_all();
             base.shutdown();
         }
         
@@ -176,220 +195,162 @@ namespace Sonar {
             this.add_action(view_history_action);
             this.set_accels_for_action("app.view-history", {"<primary>h"});
             this.set_accels_for_action("app.about", {"F1"});
-            
-            // Export requests action (window action)
-            var export_action = new SimpleAction("export-requests", null);
-            export_action.activate.connect(() => {
+
+            // Statistics action
+            var stats_action = new SimpleAction("statistics", null);
+            stats_action.activate.connect(() => {
                 if (this.window != null) {
-                    this.window.export_requests();
+                    var dialog = new StatisticsDialog(this.storage);
+                    dialog.present(this.window);
                 }
             });
-            // Note: This should be a window action, but adding here for simplicity
+            this.add_action(stats_action);
+            this.set_accels_for_action("app.statistics", {"<primary><shift>s"});
+
+            // Templates action
+            var templates_action = new SimpleAction("templates", null);
+            templates_action.activate.connect(() => {
+                if (this.window != null) {
+                    var dialog = new TemplatesDialog(this.storage, this.server.get_port());
+                    dialog.notify_message.connect((msg) => this.window.show_toast(msg));
+                    dialog.present(this.window);
+                }
+            });
+            this.add_action(templates_action);
+            this.set_accels_for_action("app.templates", {"<primary><shift>t"});
         }
-        
-        private void _setup_resources() {
-            // Load application resources
+
+        private void _apply_forwarding_settings() {
+            if (this.settings == null) {
+                return;
+            }
+            this.server.set_forwarding_enabled(this.settings.get_boolean("forwarding-enabled"));
+            this.server.set_preserve_method(this.settings.get_boolean("forwarding-preserve-method"));
+            this.server.set_forward_headers(this.settings.get_boolean("forwarding-headers"));
+
+            var urls = new Gee.ArrayList<string>();
+            foreach (var u in this.settings.get_strv("forwarding-urls")) {
+                if (u.strip().length > 0) {
+                    urls.add(u.strip());
+                }
+            }
+            this.server.set_forward_urls(urls);
+        }
+
+        private void _apply_retention_settings() {
+            if (this.settings == null) return;
+            this.storage.set_retention_policy(
+                this.settings.get_int("retention-days"),
+                this.settings.get_int("retention-max-count")
+            );
+        }
+
+        private void _restart_server_on_configured_port() {
+            if (this.settings == null) {
+                return;
+            }
+            int new_port = this.settings.get_int("forwarded-port");
+            if (new_port == this.server.get_port() && this.server.get_is_running()) {
+                return;
+            }
+
+            bool was_tunnel_active = this.tunnel_manager.is_active();
+            if (was_tunnel_active) {
+                this.tunnel_manager.stop();
+            }
+
+            this.server.stop();
             try {
-                string[] resource_paths = {
-                    "/app/share/sonar/sonar-resources.gresource",
-                    "/usr/share/sonar/sonar-resources.gresource",
-                    GLib.Path.build_filename(Environment.get_current_dir(), "data", "sonar-resources.gresource")
-                };
-                
-                foreach (var resource_path in resource_paths) {
-                    var file = File.new_for_path(resource_path);
-                    if (file.query_exists()) {
-                        try {
-                            var resource = Resource.load(resource_path);
-                            resources_register(resource);
-                            break;
-                        } catch (Error e) {
-                            continue;
-                        }
-                    }
+                this.server.start(new_port, "127.0.0.1");
+                info(@"Webhook server restarted on http://127.0.0.1:$new_port");
+                if (this.window != null) {
+                    this.window.show_toast(@"Listening on port $new_port");
+                    this.window.refresh_ui();
+                }
+                if (was_tunnel_active) {
+                    this.tunnel_manager.start_async.begin(new_port, "http");
                 }
             } catch (Error e) {
-                warning("Could not load application resources: %s", e.message);
+                warning("Failed to restart server on port %d: %s", new_port, e.message);
+                if (this.window != null) {
+                    this.window.show_toast(@"Port $new_port unavailable: $(e.message)");
+                }
             }
         }
         
+        private void _setup_resources() {
+            string[] resource_paths = {
+                "/app/share/sonar/sonar-resources.gresource",
+                "/usr/share/sonar/sonar-resources.gresource",
+                GLib.Path.build_filename(Environment.get_current_dir(), "data", "sonar-resources.gresource")
+            };
+
+            foreach (var resource_path in resource_paths) {
+                var file = File.new_for_path(resource_path);
+                if (file.query_exists()) {
+                    try {
+                        var resource = Resource.load(resource_path);
+                        resources_register(resource);
+                        break;
+                    } catch (Error e) {
+                        continue;
+                    }
+                }
+            }
+        }
+
         private bool _should_show_release_notes() {
-            var settings = new GLib.Settings(Config.APP_ID);
-            string last_version = settings.get_string("last-version-shown");
+            if (this.settings == null) {
+                return false;
+            }
+            string last_version = this.settings.get_string("last-version-shown");
             string current_version = Config.VERSION;
 
-            // Show if this is the first run (empty last version) or version has changed
             if (last_version == "" || last_version != current_version) {
-                settings.set_string("last-version-shown", current_version);
+                this.settings.set_string("last-version-shown", current_version);
                 return true;
             }
             return false;
         }
-        
+
         private void _show_about_with_release_notes() {
-            // Open the about dialog first
             this._on_about_action();
-            
-            // Wait for the dialog to appear, then navigate to release notes
             Timeout.add(300, () => {
                 this._simulate_tab_navigation();
-                
-                // Simulate Enter key press after another delay to open release notes
                 Timeout.add(200, () => {
                     this._simulate_enter_activation();
-                    return false;
+                    return Source.REMOVE;
                 });
-                return false;
+                return Source.REMOVE;
             });
         }
-        
+
         private void _simulate_tab_navigation() {
-            // Get the focused widget and try to move focus
             if (this.window != null) {
-                var focused_widget = this.window.get_focus();
-                if (focused_widget != null) {
-                    // Try to move focus to the next focusable widget
-                    var parent = focused_widget.get_parent();
-                    if (parent != null) {
-                        // Move focus to the next sibling using tab forward
-                        parent.child_focus(Gtk.DirectionType.TAB_FORWARD);
-                    }
+                var focused = this.window.get_focus();
+                if (focused != null && focused.get_parent() != null) {
+                    focused.get_parent().child_focus(Gtk.DirectionType.TAB_FORWARD);
                 }
             }
         }
-        
+
         private void _simulate_enter_activation() {
-            // Get the currently focused widget and try to activate it
             if (this.window != null) {
-                var focused_widget = this.window.get_focus();
-                if (focused_widget != null) {
-                    // If it's a button, click it
-                    if (focused_widget is Gtk.Button) {
-                        ((Gtk.Button)focused_widget).activate();
-                    }
-                    // For other widgets, try to activate the default action
-                    else {
-                        focused_widget.activate_default();
+                var focused = this.window.get_focus();
+                if (focused != null) {
+                    if (focused is Gtk.Button) {
+                        ((Gtk.Button) focused).activate();
+                    } else {
+                        focused.activate_default();
                     }
                 }
             }
-        }
-        
-        private string _generate_release_notes() {
-            var notes = new StringBuilder();
-            notes.append("""<p><b>What's New in Version %s</b></p>""".printf(Config.VERSION));
-            notes.append("<ul>");
-            notes.append("<li><b>Dynamic Status Page:</b> Status messages now change based on your current tunnel state - from setup required to tunnel active</li>");
-            notes.append("<li><b>Improved History Management:</b> Automatic history saving, export functionality, and individual delete buttons for better request management</li>");
-            notes.append("<li><b>Enhanced Keyboard Shortcuts:</b> Reorganized shortcuts dialog with better categorization and comprehensive coverage of all features</li>");
-            notes.append("<li><b>Professional Menu Layout:</b> Reordered main menu items for better user experience and workflow</li>");
-            notes.append("<li><b>Better Flatpak Integration:</b> Fixed data persistence issues and improved sandbox compatibility</li>");
-            notes.append("<li><b>Real-time Request Statistics:</b> View detailed analytics of your webhook history with method breakdowns and content type analysis</li>");
-            notes.append("</ul>");
-            notes.append("<p><i>Updates include bug fixes, performance improvements, and enhanced user experience across all features.</i></p>");
-            return notes.str;
         }
         
         private void _on_about_action() {
             info("About action activated");
-            
-            string[] developers = { "Thiago Fernandes" };
-            string[] designers = { "Thiago Fernandes" };
-            string[] artists = { "Thiago Fernandes", "@oiimrosabel" };
-            
-            string app_name = "Sonar";
-            string comments = "A modern, native GTK4/LibAdwaita webhook inspector for capturing and debugging HTTP requests with comprehensive logging and tunnel management capabilities";
-            
-            if (Config.APP_ID.contains("Devel")) {
-                app_name = "Sonar (Development)";
-                comments = "A modern, native GTK4/LibAdwaita webhook inspector for capturing and debugging HTTP requests with comprehensive logging and tunnel management capabilities (Development Version)";
-            }
-
-            // Generate release notes for current version
-            string release_notes = this._generate_release_notes();
-            
-            var about = new Adw.AboutDialog() {
-                application_name = app_name,
-                application_icon = Config.APP_ID,
-                developer_name = "The Sonar Team",
-                version = Config.VERSION,
-                developers = developers,
-                designers = designers,
-                artists = artists,
-                license_type = Gtk.License.GPL_3_0,
-                website = "https://tobagin.github.io/apps/sonar",
-                issue_url = "https://github.com/tobagin/sonar/issues",
-                support_url = "https://github.com/tobagin/sonar/discussions",
-                comments = comments,
-                release_notes = release_notes
-            };
-
-            // Load and set release notes from metainfo
-            try {
-                string[] possible_paths = {
-                    Path.build_filename("/app/share/metainfo", @"$(Config.APP_ID).metainfo.xml"),
-                    Path.build_filename("/usr/share/metainfo", @"$(Config.APP_ID).metainfo.xml"),
-                    Path.build_filename(Environment.get_user_data_dir(), "metainfo", @"$(Config.APP_ID).metainfo.xml")
-                };
-                
-                foreach (string metainfo_path in possible_paths) {
-                    var file = File.new_for_path(metainfo_path);
-                    
-                    if (file.query_exists()) {
-                        uint8[] contents;
-                        file.load_contents(null, out contents, null);
-                        string xml_content = (string) contents;
-                        
-                        // Parse the XML to find the release matching Config.VERSION
-                        var parser = new Regex("<release version=\"%s\"[^>]*>(.*?)</release>".printf(Regex.escape_string(Config.VERSION)), 
-                                               RegexCompileFlags.DOTALL | RegexCompileFlags.MULTILINE);
-                        MatchInfo match_info;
-                        
-                        if (parser.match(xml_content, 0, out match_info)) {
-                            string release_section = match_info.fetch(1);
-                            
-                            // Extract description content
-                            var desc_parser = new Regex("<description>(.*?)</description>", 
-                                                        RegexCompileFlags.DOTALL | RegexCompileFlags.MULTILINE);
-                            MatchInfo desc_match;
-                            
-                            if (desc_parser.match(release_section, 0, out desc_match)) {
-                                string metainfo_notes = desc_match.fetch(1).strip();
-                                about.set_release_notes(metainfo_notes);
-                                about.set_release_notes_version(Config.VERSION);
-                            }
-                        }
-                        break;
-                    }
-                }
-            } catch (Error e) {
-                // If we can't load release notes from metainfo, that's okay
-                warning("Could not load release notes from metainfo: %s", e.message);
-            }
-
-            // Set copyright
-            about.set_copyright("© 2025 Thiago Fernandes");
-
-            // Add acknowledgement section
-            about.add_acknowledgement_section(
-                "Special Thanks",
-                {
-                    "The GNOME Project",
-                    "The GTK4 Team", 
-                    "LibAdwaita Contributors",
-                    "Vala Programming Language Team",
-                    "Ngrok Team"
-                }
-            );
-
-            // Set translator credits
-            about.set_translator_credits("Thiago Fernandes");
-            
-            // Add Source link
-            about.add_link("Source", "https://github.com/tobagin/sonar");
-
             if (this.window != null) {
-                about.present(this.window);
+                AboutDialogHelper.present(this.window);
             }
         }
         
@@ -400,15 +361,15 @@ namespace Sonar {
         
         private void _on_preferences_action() {
             if (this.window != null) {
-                var preferences = new PreferencesDialog(this.window, this.tunnel_manager, this.server);
+                var preferences = new PreferencesDialog(this.window, this.tunnel_manager, this.server, this.storage);
                 preferences.present(this.window);
             }
         }
 
         private void _on_mock_response_action() {
             if (this.window != null) {
-                var dialog = new MockResponseDialog(this.window, this.server.mock_manager);
-                dialog.present();
+                var dialog = new MockResponseDialog(this.server.mock_manager);
+                dialog.present(this.window);
             }
         }
     }

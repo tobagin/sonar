@@ -1,0 +1,336 @@
+using Gtk 4.0;
+using Adw 1;
+using GtkSource 5;
+
+template $SonarRequestComposerDialog: Adw.Dialog {
+  content-width: 780;
+  content-height: 580;
+  title: _("Edit & Replay Request");
+
+  child: Adw.ToastOverlay toast_overlay {
+    child: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        [start]
+        Gtk.Button save_template_button {
+          icon-name: "document-save-symbolic";
+          tooltip-text: _("Save as Template");
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      content: Gtk.Box {
+        orientation: vertical;
+        spacing: 12;
+        vexpand: true;
+        margin-top: 12;
+        margin-bottom: 12;
+        margin-start: 16;
+        margin-end: 16;
+
+        Gtk.Box {
+          orientation: horizontal;
+          spacing: 8;
+
+          Gtk.Box {
+            orientation: horizontal;
+            hexpand: true;
+
+            styles [
+              "linked",
+            ]
+
+            Gtk.DropDown method_dropdown {
+              model: Gtk.StringList {
+                strings [
+                  "POST",
+                  "GET",
+                  "PUT",
+                  "PATCH",
+                  "DELETE",
+                  "HEAD",
+                  "OPTIONS",
+                ]
+              };
+            }
+
+            Gtk.Entry url_entry {
+              hexpand: true;
+              placeholder-text: "http://127.0.0.1:8000/webhook";
+            }
+          }
+
+          Gtk.MenuButton vars_menu_button {
+            icon-name: "insert-text-symbolic";
+            tooltip-text: _("Insert Template Variable");
+            menu-model: composer_vars_menu;
+            valign: center;
+
+            styles [
+              "flat",
+            ]
+          }
+        }
+
+        Gtk.Paned composer_paned {
+          orientation: vertical;
+          wide-handle: true;
+          shrink-start-child: false;
+          shrink-end-child: false;
+          resize-start-child: true;
+          resize-end-child: true;
+          vexpand: true;
+
+          start-child: Gtk.Box {
+            orientation: vertical;
+            spacing: 8;
+            vexpand: true;
+
+            Adw.ViewSwitcher {
+              stack: req_stack;
+              policy: wide;
+              halign: start;
+            }
+
+            Adw.ViewStack req_stack {
+              vexpand: true;
+
+              Adw.ViewStackPage {
+                name: "body";
+                title: _("Body");
+                icon-name: "format-text-rich-symbolic";
+
+                child: Gtk.ScrolledWindow {
+                  vexpand: true;
+                  min-content-height: 160;
+
+                  styles [
+                    "card",
+                  ]
+
+                  GtkSource.View req_body_view {
+                    monospace: true;
+                    show-line-numbers: true;
+                    tab-width: 2;
+                    auto-indent: true;
+                    top-margin: 8;
+                    bottom-margin: 8;
+                    left-margin: 8;
+                    right-margin: 8;
+                  }
+                };
+              }
+
+              Adw.ViewStackPage {
+                name: "headers";
+                title: _("Headers");
+                icon-name: "view-list-symbolic";
+
+                child: Gtk.ScrolledWindow {
+                  vexpand: true;
+                  min-content-height: 160;
+
+                  styles [
+                    "card",
+                  ]
+
+                  Gtk.TextView req_headers_view {
+                    monospace: true;
+                    top-margin: 8;
+                    bottom-margin: 8;
+                    left-margin: 8;
+                    right-margin: 8;
+                  }
+                };
+              }
+
+              Adw.ViewStackPage {
+                name: "query";
+                title: _("Query Params");
+                icon-name: "system-search-symbolic";
+
+                child: Gtk.ScrolledWindow {
+                  vexpand: true;
+                  min-content-height: 160;
+
+                  styles [
+                    "card",
+                  ]
+
+                  Gtk.TextView req_query_view {
+                    monospace: true;
+                    top-margin: 8;
+                    bottom-margin: 8;
+                    left-margin: 8;
+                    right-margin: 8;
+                  }
+                };
+              }
+            }
+          };
+
+          end-child: Gtk.Box response_box {
+            orientation: vertical;
+            spacing: 8;
+            visible: false;
+            vexpand: true;
+            margin-top: 8;
+
+            Gtk.Box {
+              orientation: horizontal;
+              spacing: 8;
+
+              Gtk.Label {
+                label: _("Response");
+
+                styles [
+                  "heading",
+                ]
+              }
+
+              Gtk.Label resp_status_badge {
+                styles [
+                  "tag",
+                ]
+              }
+
+              Gtk.Label resp_meta_label {
+                hexpand: true;
+                xalign: 0;
+
+                styles [
+                  "dim-label",
+                  "caption",
+                ]
+              }
+
+              Gtk.Button copy_response_button {
+                icon-name: "edit-copy-symbolic";
+                tooltip-text: _("Copy Response Body");
+                valign: center;
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Adw.ViewSwitcher {
+              stack: resp_stack;
+              policy: wide;
+              halign: start;
+            }
+
+            Adw.ViewStack resp_stack {
+              vexpand: true;
+
+              Adw.ViewStackPage {
+                name: "resp_body";
+                title: _("Body");
+                icon-name: "format-text-rich-symbolic";
+
+                child: Gtk.ScrolledWindow {
+                  vexpand: true;
+                  min-content-height: 140;
+
+                  styles [
+                    "card",
+                  ]
+
+                  GtkSource.View resp_body_view {
+                    editable: false;
+                    monospace: true;
+                    show-line-numbers: true;
+                    wrap-mode: word_char;
+                    top-margin: 8;
+                    bottom-margin: 8;
+                    left-margin: 8;
+                    right-margin: 8;
+                  }
+                };
+              }
+
+              Adw.ViewStackPage {
+                name: "resp_headers";
+                title: _("Headers");
+                icon-name: "view-list-symbolic";
+
+                child: Gtk.ScrolledWindow {
+                  vexpand: true;
+                  min-content-height: 140;
+
+                  styles [
+                    "card",
+                  ]
+
+                  Gtk.TextView resp_headers_view {
+                    editable: false;
+                    monospace: true;
+                    top-margin: 8;
+                    bottom-margin: 8;
+                    left-margin: 8;
+                    right-margin: 8;
+                  }
+                };
+              }
+            }
+          };
+        }
+      };
+
+      [bottom]
+      Adw.HeaderBar {
+        show-start-title-buttons: false;
+        show-end-title-buttons: false;
+
+        title-widget: Gtk.Button send_button {
+          label: _("Send Request");
+          valign: center;
+
+          styles [
+            "suggested-action",
+          ]
+        };
+      }
+    };
+  };
+}
+
+menu composer_vars_menu {
+  section {
+    label: _("Insert Variable");
+
+    item {
+      label: _("Timestamp ({{timestamp}})");
+      action: "composer.insert-var";
+      target: "{{timestamp}}";
+    }
+
+    item {
+      label: _("ISO Timestamp ({{iso_timestamp}})");
+      action: "composer.insert-var";
+      target: "{{iso_timestamp}}";
+    }
+
+    item {
+      label: _("UUID ({{uuid}})");
+      action: "composer.insert-var";
+      target: "{{uuid}}";
+    }
+
+    item {
+      label: _("Random Number ({{random}})");
+      action: "composer.insert-var";
+      target: "{{random}}";
+    }
+
+    item {
+      label: _("Random Hex ({{random_hex}})");
+      action: "composer.insert-var";
+      target: "{{random_hex}}";
+    }
+  }
+}

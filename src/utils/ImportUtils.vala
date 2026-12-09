@@ -19,8 +19,6 @@ namespace Sonar {
          * @return List of imported requests
          */
         public static Gee.ArrayList<WebhookRequest> import_from_json(File file) throws Error {
-            var requests = new Gee.ArrayList<WebhookRequest>();
-
             // Read file content
             FileInputStream stream = file.read();
             DataInputStream data_stream = new DataInputStream(stream);
@@ -55,11 +53,9 @@ namespace Sonar {
             
             array.foreach_element((arr, index, node) => {
                 if (node.get_node_type() == Json.NodeType.OBJECT) {
-                    try {
-                        var request = WebhookRequest.from_json(node);
+                    var request = WebhookRequest.from_json(node);
+                    if (request != null) {
                         requests.add(request);
-                    } catch (Error e) {
-                        warning("Failed to parse request at index %u: %s", index, e.message);
                     }
                 }
             });
@@ -170,17 +166,7 @@ namespace Sonar {
                         content_length = body.length;
                     }
 
-                    // Timestamp
-                    string timestamp_str = entry.get_string_member("startedDateTime");
-                    // Parse ISO8601 timestamp
-                    // For simplicity, we might just use current time if parsing fails,
-                    // but let's try to parse using GLib.DateTime
-                    // Note: GLib.DateTime.new_from_iso8601 is available in newer GLib versions
-                    
                     // Construct WebhookRequest
-                    // We need to bypass the 'private' or 'internal' constructors if they are not public
-                    // Assuming WebhookRequest.full is accessible as seen in Server.vala
-                    
                     var request = new WebhookRequest.full(
                         method,
                         path,
@@ -190,9 +176,14 @@ namespace Sonar {
                         content_type,
                         content_length
                     );
-                    
-                    // TODO: Set custom timestamp if possible
-                    // request.timestamp = ... (if timestamp is settable)
+
+                    if (entry.has_member("startedDateTime") && !entry.get_null_member("startedDateTime")) {
+                        string timestamp_str = entry.get_string_member("startedDateTime");
+                        var parsed_dt = new DateTime.from_iso8601(timestamp_str, null);
+                        if (parsed_dt != null) {
+                            request.timestamp = parsed_dt;
+                        }
+                    }
 
                     requests.add(request);
 

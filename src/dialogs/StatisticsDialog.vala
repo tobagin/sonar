@@ -39,25 +39,42 @@ namespace Sonar {
         }
         
         private void _load_statistics() {
+            this._clear_list(this.methods_list);
+            this._clear_list(this.content_types_list);
+            this._clear_list(this.endpoints_list);
+
             var all_requests = new ArrayList<WebhookRequest>();
-            
-            // Get current requests
-            var current_requests = this.storage.get_requests();
-            all_requests.add_all(current_requests);
-            
-            // Get history requests
-            var history_requests = this.storage.get_history();
-            all_requests.add_all(history_requests);
-            
+            var seen_ids = new HashSet<string>();
+
+            foreach (var req in this.storage.get_requests()) {
+                if (seen_ids.add(req.id)) {
+                    all_requests.add(req);
+                }
+            }
+            foreach (var req in this.storage.get_history()) {
+                if (seen_ids.add(req.id)) {
+                    all_requests.add(req);
+                }
+            }
+
             if (all_requests.size == 0) {
                 this._show_empty_state();
                 return;
             }
-            
+
             this._update_summary_cards(all_requests);
             this._update_methods_chart(all_requests);
             this._update_content_types_chart(all_requests);
             this._update_endpoints_list(all_requests);
+        }
+
+        private void _clear_list(ListBox list_box) {
+            Widget? child = list_box.get_first_child();
+            while (child != null) {
+                var next = child.get_next_sibling();
+                list_box.remove(child);
+                child = next;
+            }
         }
         
         private void _show_empty_state() {

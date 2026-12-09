@@ -1,0 +1,38 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $SonarForwardUrlDialog: Adw.Dialog {
+    content-width: 440;
+    content-height: 290;
+    title: _("Add Default Forward URL");
+
+    child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+                title: _("Forward Destination");
+
+                Adw.EntryRow url_entry {
+                    title: _("Target URL");
+                }
+            }
+        };
+
+        [bottom]
+        Adw.HeaderBar {
+            show-start-title-buttons: false;
+            show-end-title-buttons: false;
+
+            title-widget: Gtk.Button add_button {
+                label: _("Add");
+                valign: center;
+
+                styles [
+                    "suggested-action",
+                ]
+            };
+        }
+    };
+}

@@ -8,7 +8,7 @@ void test_hmac_sha256() {
     // Test basic HMAC-SHA256
     string payload = "test payload";
     string secret = "test_secret";
-    string computed_signature = "8b94f84726ba2ea09adb00b18e4ea9e5a08f7f9c5d40fe63fe0ef5485c6aef3e";
+    string computed_signature = "fb9fb46a0a4c5edf7c9f524414be12d1eef6847c7b34dac98757920731e51169";
 
     assert(SignatureValidator.validate_hmac_sha256(payload, computed_signature, secret));
     assert(!SignatureValidator.validate_hmac_sha256(payload, "invalid_signature", secret));
@@ -47,7 +47,9 @@ void test_stripe_signature() {
     old_hmac.update(old_signed.data);
     string old_signature = @"t=$old_timestamp,v1=$(old_hmac.get_string())";
 
+    Test.expect_message(null, LogLevelFlags.LEVEL_WARNING, "*Stripe signature timestamp outside tolerance window*");
     assert(!SignatureValidator.validate_stripe_signature(payload, old_signature, secret, 300));
+    Test.assert_expected_messages();
 }
 
 void test_hmac_sha1() {

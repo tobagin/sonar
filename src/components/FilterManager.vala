@@ -12,20 +12,17 @@ namespace Sonar {
      * Manages request filtering and search functionality.
      */
     public class FilterManager : GLib.Object {
-        // Filter widgets
         private SearchEntry search_entry;
         private DropDown method_filter;
         private DropDown content_type_filter;
         private DropDown time_filter;
         private ToggleButton starred_only_toggle;
 
-        // Filter state
         private string? filter_method = null;
         private string? filter_content_type = null;
         private string? filter_time_range = null;
         private string? filter_search_text = null;
 
-        // References
         private RequestStorage storage;
         private HashMap<string, RequestRow> request_rows;
 
@@ -51,12 +48,12 @@ namespace Sonar {
         }
 
         private void _setup_filter_dropdowns() {
-            // HTTP Method filter
-            var methods = new string[] {"All Methods", "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"};
+            var methods = new string[] {
+                "All Methods", "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"
+            };
             this.method_filter.set_model(new StringList(methods));
             this.method_filter.set_selected(0);
 
-            // Content Type filter
             var content_types = new string[] {
                 "All Types",
                 "application/json",
@@ -69,7 +66,6 @@ namespace Sonar {
             this.content_type_filter.set_model(new StringList(content_types));
             this.content_type_filter.set_selected(0);
 
-            // Time filter
             var time_ranges = new string[] {
                 "All Time",
                 "Last 5 minutes",
@@ -96,65 +92,68 @@ namespace Sonar {
         }
 
         private void _on_filter_changed() {
-            // Get selected filter values
             var method_idx = this.method_filter.get_selected();
             var content_type_idx = this.content_type_filter.get_selected();
             var time_idx = this.time_filter.get_selected();
 
-            // Update filter state
-            this.filter_method = method_idx > 0 ? this._get_method_from_index((int)method_idx) : null;
-            this.filter_content_type = content_type_idx > 0 ? this._get_content_type_from_index((int)content_type_idx) : null;
-            this.filter_time_range = time_idx > 0 ? this._get_time_range_from_index((int)time_idx) : null;
+            this.filter_method = method_idx > 0 ? this._get_method_from_index((int) method_idx) : null;
+            this.filter_content_type = content_type_idx > 0 ? this._get_content_type_from_index((int) content_type_idx) : null;
+            this.filter_time_range = time_idx > 0 ? this._get_time_range_from_index((int) time_idx) : null;
 
-            // Apply filters
             this.apply_filters();
         }
 
         public void apply_filters() {
-            // Iterate through all request rows and show/hide based on filters
             var requests = this.storage.get_requests();
-
             foreach (var request in requests) {
                 var row = this.request_rows.get(request.id);
                 if (row != null) {
-                    bool should_show = this.request_matches_filters(request);
-                    row.set_visible(should_show);
+                    row.set_visible(this.request_matches_filters(request));
                 }
             }
-
             filters_changed();
         }
 
+        public Gee.ArrayList<WebhookRequest> get_filtered_requests() {
+            var result = new Gee.ArrayList<WebhookRequest>();
+            foreach (var request in this.storage.get_requests()) {
+                if (this.request_matches_filters(request)) {
+                    result.add(request);
+                }
+            }
+            return result;
+        }
+
         public bool request_matches_filters(WebhookRequest request) {
-            // Starred filter
             if (this.starred_only_toggle.get_active() && !request.is_starred) {
                 return false;
             }
 
-            // Method filter
             if (this.filter_method != null && request.method != this.filter_method) {
                 return false;
             }
 
-            // Content type filter
             if (this.filter_content_type != null) {
-                if (request.content_type == null || !request.content_type.contains(this.filter_content_type)) {
+                string? actual_type = request.content_type ?? this._lookup_content_type_header(request);
+                if (actual_type == null || !actual_type.down().contains(this.filter_content_type)) {
                     return false;
                 }
             }
 
-            // Time filter
             if (this.filter_time_range != null) {
                 if (!this._is_within_time_range(request.timestamp, this.filter_time_range)) {
                     return false;
                 }
             }
 
-            // Search text filter
             if (this.filter_search_text != null && this.filter_search_text.length > 0) {
                 string search_lower = this.filter_search_text.down();
-                bool matches = request.path.down().contains(search_lower) ||
-                              request.body.down().contains(search_lower);
+                bool matches = request.method.down().contains(search_lower) ||
+                               request.protocol.down().contains(search_lower) ||
+                               request.path.down().contains(search_lower) ||
+                               request.body.down().contains(search_lower) ||
+                               this._tags_match_search(request, search_lower) ||
+                               this._headers_match_search(request, search_lower);
                 if (!matches) {
                     return false;
                 }
@@ -163,21 +162,46 @@ namespace Sonar {
             return true;
         }
 
+        private string? _lookup_content_type_header(WebhookRequest request) {
+            string? found = null;
+            request.headers.foreach((key, val) => {
+                if (found == null && key.down() == "content-type") {
+                    found = val;
+                }
+            });
+            return found;
+        }
+
+        private bool _tags_match_search(WebhookRequest request, string search_lower) {
+            string norm = search_lower.has_prefix("#") ? search_lower.substring(1) : search_lower;
+            foreach (var tag in request.tags) {
+                if (tag.down().contains(norm)) return true;
+            }
+            return false;
+        }
+
+        private bool _headers_match_search(WebhookRequest request, string search_lower) {
+            bool matched = false;
+            request.headers.foreach((key, val) => {
+                if (!matched && (key.down().contains(search_lower) || val.down().contains(search_lower))) {
+                    matched = true;
+                }
+            });
+            return matched;
+        }
+
         public void clear_filters() {
-            // Reset all filters
             this.method_filter.set_selected(0);
             this.content_type_filter.set_selected(0);
             this.time_filter.set_selected(0);
             this.search_entry.set_text("");
             this.starred_only_toggle.set_active(false);
 
-            // Clear filter state
             this.filter_method = null;
             this.filter_content_type = null;
             this.filter_time_range = null;
             this.filter_search_text = null;
 
-            // Refresh display
             this.apply_filters();
         }
 

@@ -2,123 +2,383 @@ using Gtk 4.0;
 using Adw 1;
 using GtkSource 5;
 
-template $SonarMockResponseDialog: Adw.Window {
-    modal: true;
-    width-request: 500;
-    height-request: 450;
-    title: _("Mock Response Settings");
+template $SonarMockResponseDialog: Adw.Dialog {
+    content-width: 720;
+    content-height: 600;
+    title: _("Mock & Chaos Engine");
 
-    content: Gtk.Box {
-        orientation: vertical;
-        spacing: 0;
+    child: Adw.ToastOverlay toast_overlay {
+        child: Adw.NavigationView nav_view {
+            Adw.NavigationPage {
+                tag: "main";
+                title: _("Mock & Chaos Engine");
 
-        Adw.HeaderBar {
-            show-end-title-buttons: false;
+                child: Adw.ToolbarView {
+                    [top]
+                    Adw.HeaderBar {
+                        [start]
+                        Gtk.Button add_rule_button {
+                            icon-name: "list-add-symbolic";
+                            tooltip-text: _("Add Conditional Rule");
 
-            [start]
-            Gtk.Button cancel_button {
-                label: _("Cancel");
-            }
+                            styles [
+                                "flat",
+                            ]
+                        }
 
-            [end]
-            Gtk.Button save_button {
-                label: _("Save");
+                        Gtk.Button reset_chaos_button {
+                            icon-name: "view-refresh-symbolic";
+                            tooltip-text: _("Reset Chaos Retry Counters");
 
-                styles [
-                    "suggested-action",
-                ]
-            }
-        }
-
-        Adw.PreferencesPage {
-            Adw.PreferencesGroup {
-                title: _("General");
-
-                Adw.ActionRow {
-                    title: _("Enable Mock Response");
-                    subtitle: _("Intercept incoming requests and return a custom response");
-                    activatable-widget: enable_mock_switch;
-
-                    [suffix]
-                    Gtk.Switch enable_mock_switch {
-                        valign: center;
+                            styles [
+                                "flat",
+                            ]
+                        }
                     }
-                }
-            }
 
-            Adw.PreferencesGroup {
-                title: _("Response Configuration");
+                    content: Gtk.ScrolledWindow {
+                        hscrollbar-policy: never;
 
-                Adw.ActionRow {
-                    title: _("Status Code");
-                    subtitle: _("HTTP status code to return");
+                        child: Adw.PreferencesPage {
+                            Adw.PreferencesGroup {
+                                title: _("Ordered Conditional Rules");
 
-                    [suffix]
-                    Gtk.SpinButton status_code_spin {
-                        valign: center;
+                                Gtk.ListBox rules_list {
+                                    selection-mode: none;
 
-                        adjustment: Gtk.Adjustment {
-                            lower: 100;
-                            upper: 599;
-                            step-increment: 1;
-                            value: 200;
+                                    styles [
+                                        "boxed-list",
+                                    ]
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Global Fallback Response");
+
+                                Adw.SwitchRow enable_mock_switch {
+                                    title: _("Enable Global Fallback");
+                                    subtitle: _("Return custom response when no rule matches");
+                                }
+
+                                Adw.SpinRow status_code_spin {
+                                    title: _("Status Code");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 100;
+                                        upper: 599;
+                                        step-increment: 1;
+                                        value: 200;
+                                    };
+                                }
+
+                                Adw.ComboRow content_type_dropdown {
+                                    title: _("Content Type");
+
+                                    model: Gtk.StringList {
+                                        strings [
+                                            "application/json",
+                                            "text/plain",
+                                            "text/html",
+                                            "application/xml",
+                                            "application/x-www-form-urlencoded",
+                                        ]
+                                    };
+                                }
+
+                                Adw.SpinRow global_delay_spin {
+                                    title: _("Response Delay (ms)");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 0;
+                                        upper: 30000;
+                                        step-increment: 50;
+                                        value: 0;
+                                    };
+                                }
+
+                                Adw.SwitchRow global_forward_switch {
+                                    title: _("Allow Forwarding When Mocked");
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Global Response Headers (Header: Value per line)");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 80;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    Gtk.TextView global_headers_view {
+                                        monospace: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                    }
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Global Fallback Body");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 170;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    GtkSource.View body_view {
+                                        monospace: true;
+                                        show-line-numbers: true;
+                                        tab-width: 2;
+                                        auto-indent: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                    }
+                                }
+                            }
                         };
-                    }
-                }
+                    };
 
-                Adw.ActionRow {
-                    title: _("Content Type");
-                    subtitle: _("Content-Type header value");
+                    [bottom]
+                    Adw.HeaderBar {
+                        show-start-title-buttons: false;
+                        show-end-title-buttons: false;
 
-                    [suffix]
-                    Gtk.DropDown content_type_dropdown {
-                        valign: center;
+                        title-widget: Gtk.Button save_button {
+                            label: _("Save");
+                            valign: center;
 
-                        model: Gtk.StringList {
-                            strings [
-                                "application/json",
-                                "text/plain",
-                                "text/html",
-                                "application/xml",
-                                "application/x-www-form-urlencoded",
+                            styles [
+                                "suggested-action",
                             ]
                         };
                     }
-                }
+                };
             }
 
-            Adw.PreferencesGroup {
-                title: _("Response Body");
+            Adw.NavigationPage rule_editor_page {
+                tag: "rule_editor";
+                title: _("Edit Mock Rule");
 
-                Gtk.Box {
-                    orientation: vertical;
-                    height-request: 200;
-                    margin-bottom: 12;
-                    margin-start: 12;
-                    margin-end: 12;
+                child: Adw.ToolbarView {
+                    [top]
+                    Adw.HeaderBar {}
 
-                    Gtk.ScrolledWindow {
-                        vexpand: true;
-                        hexpand: true;
+                    content: Gtk.ScrolledWindow {
+                        hscrollbar-policy: never;
 
-                        styles [
-                            "card",
-                        ]
+                        child: Adw.PreferencesPage {
+                            Adw.PreferencesGroup {
+                                title: _("Rule");
 
-                        GtkSource.View body_view {
-                            monospace: true;
-                            top-margin: 12;
-                            bottom-margin: 12;
-                            left-margin: 12;
-                            right-margin: 12;
-                            show-line-numbers: false;
-                            highlight-current-line: true;
-                            tab-width: 4;
-                            auto-indent: true;
-                        }
+                                Adw.EntryRow rule_name_entry {
+                                    title: _("Rule Name");
+                                }
+
+                                Adw.SwitchRow rule_enabled_switch {
+                                    title: _("Enabled");
+                                    active: true;
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Match Criteria");
+
+                                Adw.ComboRow rule_method_row {
+                                    title: _("HTTP Method");
+
+                                    model: Gtk.StringList {
+                                        strings [
+                                            "ANY",
+                                            "POST",
+                                            "GET",
+                                            "PUT",
+                                            "PATCH",
+                                            "DELETE",
+                                        ]
+                                    };
+                                }
+
+                                Adw.EntryRow rule_path_entry {
+                                    title: _("Path Pattern (glob or regex)");
+                                    text: "*";
+                                }
+
+                                Adw.SwitchRow rule_regex_switch {
+                                    title: _("Use Regular Expression for Path");
+                                }
+
+                                Adw.EntryRow rule_header_name_entry {
+                                    title: _("Match Header Name (optional)");
+                                }
+
+                                Adw.EntryRow rule_header_val_entry {
+                                    title: _("Match Header Substring (optional)");
+                                }
+
+                                Adw.EntryRow rule_json_path_entry {
+                                    title: _("Match JSON Dot Path (optional, e.g. data.type)");
+                                }
+
+                                Adw.EntryRow rule_json_val_entry {
+                                    title: _("Expected JSON Field Value");
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Response & Timing");
+
+                                Adw.SpinRow rule_status_spin {
+                                    title: _("Status Code");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 100;
+                                        upper: 599;
+                                        step-increment: 1;
+                                        value: 200;
+                                    };
+                                }
+
+                                Adw.ComboRow rule_ct_row {
+                                    title: _("Content Type");
+
+                                    model: Gtk.StringList {
+                                        strings [
+                                            "application/json",
+                                            "text/plain",
+                                            "text/html",
+                                            "application/xml",
+                                            "application/x-www-form-urlencoded",
+                                        ]
+                                    };
+                                }
+
+                                Adw.SpinRow rule_delay_spin {
+                                    title: _("Fixed Delay (ms)");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 0;
+                                        upper: 30000;
+                                        step-increment: 50;
+                                        value: 0;
+                                    };
+                                }
+
+                                Adw.SpinRow rule_jitter_spin {
+                                    title: _("Random Jitter (ms)");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 0;
+                                        upper: 10000;
+                                        step-increment: 50;
+                                        value: 0;
+                                    };
+                                }
+
+                                Adw.SwitchRow rule_forward_switch {
+                                    title: _("Allow Forwarding When Matched");
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Custom Response Headers (Header: Value per line)");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 80;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    Gtk.TextView rule_headers_view {
+                                        monospace: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                    }
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Response Body ({{uuid}}, {{timestamp}}, {{req.path}}, {{req.body.x}})");
+
+                                Gtk.ScrolledWindow {
+                                    height-request: 140;
+
+                                    styles [
+                                        "card",
+                                    ]
+
+                                    GtkSource.View rule_body_view {
+                                        monospace: true;
+                                        show-line-numbers: true;
+                                        tab-width: 2;
+                                        auto-indent: true;
+                                        top-margin: 8;
+                                        bottom-margin: 8;
+                                        left-margin: 8;
+                                        right-margin: 8;
+                                    }
+                                }
+                            }
+
+                            Adw.PreferencesGroup {
+                                title: _("Chaos / Retry Sequence");
+
+                                Adw.SpinRow rule_chaos_count_spin {
+                                    title: _("Fail First N Requests");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 0;
+                                        upper: 100;
+                                        step-increment: 1;
+                                        value: 0;
+                                    };
+                                }
+
+                                Adw.SpinRow rule_chaos_status_spin {
+                                    title: _("Failure Status Code");
+
+                                    adjustment: Gtk.Adjustment {
+                                        lower: 400;
+                                        upper: 599;
+                                        step-increment: 1;
+                                        value: 503;
+                                    };
+                                }
+
+                                Adw.EntryRow rule_chaos_body_entry {
+                                    title: _("Failure Body");
+                                    text: "{\"error\":\"Simulated failure\"}";
+                                }
+                            }
+                        };
+                    };
+
+                    [bottom]
+                    Adw.HeaderBar {
+                        show-start-title-buttons: false;
+                        show-end-title-buttons: false;
+
+                        title-widget: Gtk.Button save_rule_button {
+                            label: _("Save Rule");
+                            valign: center;
+
+                            styles [
+                                "suggested-action",
+                            ]
+                        };
                     }
-                }
+                };
             }
-        }
+        };
     };
 }
