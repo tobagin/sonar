@@ -23,6 +23,11 @@ core_sources = [
   'managers/TailscaleProvider.vala',
   'managers/LocalProvider.vala',
   'managers/Tunnel.vala',
+  'managers/McpServer.vala',
+  'managers/McpHttpServer.vala',
+  'managers/McpToolsHelper.vala',
+  'managers/McpDiffHelper.vala',
+  'managers/McpTunnelHelper.vala',
   'managers/ForwardingManager.vala',
   'utils/ExportUtils.vala',
   'utils/ImportUtils.vala',
@@ -53,12 +58,15 @@ ui_sources = [
   'components/SchemaCodegenTab.vala',
   'components/TagsCollectionBar.vala',
   'components/TunnelController.vala',
+  'managers/TrayManager.vala',
+  'managers/TrayMenu.vala',
   'utils/RequestRow.vala',
   'utils/SourceViewHelper.vala',
   'utils/ThemeManager.vala',
   'dialogs/BulkReplayDialog.vala',
   'dialogs/AboutDialogHelper.vala',
   'dialogs/PreferencesDialog.vala',
+  'dialogs/PreferencesMcpHelper.vala',
   'dialogs/PreferencesDesktopHelper.vala',
   'dialogs/PreferencesTunnelHelper.vala',
   'dialogs/PreferencesForwardingHelper.vala',
@@ -76,11 +84,6 @@ ui_sources = [
   'dialogs/ForwardUrlDialog.vala',
   'dialogs/SignatureProfileDialog.vala',
   'dialogs/SignatureVerifierDialog.vala',
-]
-
-# Headless CLI core modules (no GTK dependencies)
-cli_main_sources = [
-  'cli/CliMain.vala',
 ]
 
 # Application entry point
@@ -101,6 +104,7 @@ ui_deps = [
   gtk_dep,
   adw_dep,
   gtksource_dep,
+  gdk_pixbuf_dep,
 ]
 
 libsonar_core = static_library('sonar-core',
@@ -135,27 +139,6 @@ sonar_exe = executable(meson.project_name(),
   app_sources,
   ui_resources,
   dependencies: [sonar_ui_dep],
-  install: true,
-  vala_args: vala_args,
-  c_args: c_args,
-)
-
-sonar_cli_lib = static_library('sonar-cli-core',
-  ['cli/AssertCommand.vala', 'cli/McpServer.vala'],
-  dependencies: [sonar_core_dep],
-  vala_args: vala_args,
-  c_args: c_args,
-)
-
-sonar_cli_dep = declare_dependency(
-  link_with: sonar_cli_lib,
-  dependencies: [sonar_core_dep],
-  include_directories: include_directories('.'),
-)
-
-sonar_cli_exe = executable('sonar-cli',
-  ['cli/CliMain.vala'],
-  dependencies: [sonar_cli_dep],
   install: true,
   vala_args: vala_args,
   c_args: c_args,

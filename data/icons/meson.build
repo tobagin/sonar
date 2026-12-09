@@ -13,6 +13,12 @@ install_data(
 
 # Install symbolic icons
 install_data(
+  join_paths('hicolor', 'scalable', 'apps', 'io.github.tobagin.sonar.symbolic.svg'),
+  install_dir: join_paths(get_option('datadir'), 'icons', 'hicolor', 'symbolic', 'apps'),
+  rename: app_id + '-symbolic.svg'
+)
+
+install_data(
   join_paths('hicolor', 'scalable', 'actions', 'io.github.tobagin.sonar-filter-symbolic.svg'),
   install_dir: join_paths(get_option('datadir'), 'icons', 'hicolor', 'scalable', 'actions')
 )

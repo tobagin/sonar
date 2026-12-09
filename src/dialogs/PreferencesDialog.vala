@@ -19,6 +19,7 @@ namespace Sonar {
         private PreferencesTunnelHelper tunnel_helper;
         private PreferencesForwardingHelper forwarding_helper;
         private PreferencesDesktopHelper desktop_helper;
+        private PreferencesMcpHelper mcp_helper;
 
         [GtkChild] private unowned SpinButton port_spin;
         [GtkChild] private unowned Adw.ComboRow provider_combo_row;
@@ -42,6 +43,8 @@ namespace Sonar {
         [GtkChild] private unowned Button sig_add_button;
 
         [GtkChild] private unowned Adw.ComboRow color_scheme_row;
+        [GtkChild] private unowned Adw.SwitchRow run_in_background_switch;
+        [GtkChild] private unowned Adw.SwitchRow start_in_background_switch;
         [GtkChild] private unowned Adw.SwitchRow redaction_default_switch;
         [GtkChild] private unowned Adw.SwitchRow notifications_enabled_switch;
         [GtkChild] private unowned Adw.ComboRow notifications_method_row;
@@ -52,11 +55,25 @@ namespace Sonar {
         [GtkChild] private unowned ListBox collections_list;
         [GtkChild] private unowned Button add_collection_button;
 
+        [GtkChild] private unowned Adw.SwitchRow mcp_autostart_switch;
+        [GtkChild] private unowned Adw.ActionRow mcp_status_row;
+        [GtkChild] private unowned Label mcp_status_label;
+        [GtkChild] private unowned Button mcp_toggle_button;
+        [GtkChild] private unowned SpinButton mcp_port_spin;
+        [GtkChild] private unowned Adw.SwitchRow mcp_readonly_switch;
+        [GtkChild] private unowned Adw.ActionRow mcp_endpoint_row;
+        [GtkChild] private unowned Button mcp_copy_url_button;
+        [GtkChild] private unowned Button mcp_copy_http_config_button;
+        [GtkChild] private unowned Button mcp_clear_activity_button;
+        [GtkChild] private unowned ListBox mcp_activity_list;
+        [GtkChild] private unowned Adw.ExpanderRow mcp_tools_expander;
+
         public PreferencesDialog(
             Gtk.Window parent,
             TunnelManager tunnel_manager,
             WebhookServer server,
-            RequestStorage? storage = null
+            RequestStorage? storage = null,
+            McpHttpServer? mcp_http_server = null
         ) {
             Object();
             this.server = server;
@@ -83,11 +100,20 @@ namespace Sonar {
 
             this.desktop_helper = new PreferencesDesktopHelper(
                 this, this.server.collection_manager, storage, this.settings,
-                this.color_scheme_row, this.redaction_default_switch,
+                this.color_scheme_row, this.run_in_background_switch, this.start_in_background_switch,
+                this.redaction_default_switch,
                 this.notifications_enabled_switch, this.notifications_method_row,
                 this.notifications_path_entry, this.retention_days_spin,
                 this.retention_max_spin, this.run_retention_button,
                 this.collections_list, this.add_collection_button
+            );
+
+            this.mcp_helper = new PreferencesMcpHelper(
+                this, this.server, mcp_http_server, this.settings,
+                this.mcp_autostart_switch, this.mcp_status_row, this.mcp_status_label,
+                this.mcp_toggle_button, this.mcp_port_spin, this.mcp_readonly_switch,
+                this.mcp_endpoint_row, this.mcp_copy_url_button, this.mcp_copy_http_config_button,
+                this.mcp_clear_activity_button, this.mcp_activity_list, this.mcp_tools_expander
             );
 
             this.sig_add_button.clicked.connect(this._on_add_signature_profile);

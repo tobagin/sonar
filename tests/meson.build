@@ -52,7 +52,7 @@ test('Phase 4 Tunnels', phase4_test, env: test_env)
 
 phase5_test = executable('test-phase5-automation',
   ['test_phase5_automation.vala'],
-  dependencies: [sonar_cli_dep],
+  dependencies: [sonar_core_dep],
   vala_args: vala_args,
 )
 test('Phase 5 Automation', phase5_test, env: test_env)

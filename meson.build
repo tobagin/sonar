@@ -31,6 +31,7 @@ libsoup_dep = dependency('libsoup-3.0', version: '>= 3.4')
 gee_dep = dependency('gee-0.8', version: '>= 0.20')
 libsecret_dep = dependency('libsecret-1', version: '>= 0.21', required: true)
 gtksource_dep = dependency('gtksourceview-5', version: '>= 5.12')
+gdk_pixbuf_dep = dependency('gdk-pixbuf-2.0')
 
 # Build configuration
 cc = meson.get_compiler('c')

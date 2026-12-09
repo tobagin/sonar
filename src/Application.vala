@@ -19,12 +19,29 @@ namespace Sonar {
         private SimpleAction copy_url_action;
         private GLib.Settings? settings;
         private NotificationManager notification_manager;
+        private McpHttpServer mcp_http_server;
+        private TrayManager tray_manager;
+        private bool is_quitting = false;
+        private bool app_held = false;
+        private bool launch_in_background = false;
+        private bool initial_activation_done = false;
         
         public Application() {
             Object(
                 application_id: Config.APP_ID,
                 flags: ApplicationFlags.DEFAULT_FLAGS
             );
+            this.add_main_option(
+                "background", 'b', OptionFlags.NONE, OptionArg.NONE,
+                _("Start minimized to the system tray"), null
+            );
+        }
+
+        public override int handle_local_options(VariantDict options) {
+            if (options.contains("background")) {
+                this.launch_in_background = true;
+            }
+            return -1;
         }
         
         public override void startup() {
@@ -43,7 +60,7 @@ namespace Sonar {
             // Load webhook signature secrets from keyring
             this.server.signature_manager.load_secrets_async.begin();
 
-            // Apply persisted forwarding settings
+            // Apply persisted forwarding & desktop settings
             this._apply_forwarding_settings();
             ThemeManager.bind_settings(this.settings);
             this._apply_retention_settings();
@@ -60,13 +77,30 @@ namespace Sonar {
                 critical("Failed to start webhook server: %s", e.message);
             }
 
-            // Watch port changes for live server rebinding
+            this.mcp_http_server = new McpHttpServer(
+                this.storage, this.server.mock_manager, this.tunnel_manager, this.server
+            );
+            this._init_mcp_server();
+
+            this.tray_manager = new TrayManager(this.tunnel_manager, this.mcp_http_server);
+            this._connect_tray_signals();
+            this.tray_manager.start(this.get_dbus_connection());
+
+            // Watch port and MCP changes for live server rebinding
             if (this.settings != null) {
                 this.settings.changed["forwarded-port"].connect(() => {
                     this._restart_server_on_configured_port();
+                    this._on_mcp_port_settings_changed();
                 });
                 this.settings.changed["retention-days"].connect(this._apply_retention_settings);
                 this.settings.changed["retention-max-count"].connect(this._apply_retention_settings);
+                this.settings.changed["mcp-port"].connect(this._on_mcp_port_settings_changed);
+                this.settings.changed["mcp-read-only"].connect(() => {
+                    this.mcp_http_server.read_only = this.settings.get_boolean("mcp-read-only");
+                });
+                this.settings.changed["redaction-enabled"].connect(() => {
+                    this.mcp_http_server.redact_default = this.settings.get_boolean("redaction-enabled");
+                });
             }
 
             this._setup_actions();
@@ -83,9 +117,34 @@ namespace Sonar {
         public override void activate() {
             if (this.window == null) {
                 this.window = new MainWindow(this, this.storage, this.server, this.tunnel_manager);
+                this.window.close_request.connect(this._on_window_close_request);
+                this.window.notify["visible"].connect(() => {
+                    if (this.window != null && this.tray_manager != null) {
+                        this.tray_manager.set_window_visible(this.window.visible);
+                    }
+                });
             }
-            
+
+            this.window.update_mcp_menu_label(this.mcp_http_server.is_running);
+
+            bool run_bg = this.settings != null ? this.settings.get_boolean("run-in-background") : true;
+            bool start_bg = this.settings != null && this.settings.settings_schema.has_key("start-in-background")
+                ? this.settings.get_boolean("start-in-background")
+                : false;
+            bool hide_on_launch = !this.initial_activation_done && (this.launch_in_background || (run_bg && start_bg));
+            this.initial_activation_done = true;
+
+            if (hide_on_launch) {
+                if (!this.app_held) { this.hold(); this.app_held = true; }
+                this.window.set_visible(false);
+                if (this.tray_manager != null) this.tray_manager.set_window_visible(false);
+                return;
+            }
+
             this.window.present();
+            if (this.tray_manager != null) {
+                this.tray_manager.set_window_visible(true);
+            }
             
             // Check if this is a new version and show release notes automatically
             if (this._should_show_release_notes()) {
@@ -99,125 +158,66 @@ namespace Sonar {
         
         public override void shutdown() {
             info("Shutting down application...");
+            if (this.tray_manager != null) {
+                this.tray_manager.stop();
+            }
+            if (this.mcp_http_server != null) {
+                this.mcp_http_server.stop();
+            }
             this.server.stop();
             this.tunnel_manager.kill_all();
             base.shutdown();
         }
         
+        private void _add_action(string name, owned SimpleActionActivateCallback cb, string? accel = null) {
+            var act = new SimpleAction(name, null);
+            act.activate.connect(() => cb(act, null));
+            this.add_action(act);
+            if (accel != null) {
+                this.set_accels_for_action(@"app.$name", { accel });
+            }
+        }
+
         private void _setup_actions() {
-            // Quit action
-            var quit_action = new SimpleAction("quit", null);
-            quit_action.activate.connect(() => {
-                this.quit();
-            });
-            this.add_action(quit_action);
-            this.set_accels_for_action("app.quit", {"<primary>q"});
-            
-            // About action
-            var about_action = new SimpleAction("about", null);
-            about_action.activate.connect(this._on_about_action);
-            this.add_action(about_action);
-            
-            // Preferences action
-            var preferences_action = new SimpleAction("preferences", null);
-            preferences_action.activate.connect(this._on_preferences_action);
-            this.add_action(preferences_action);
-            this.set_accels_for_action("app.preferences", {"<primary>comma"});
-            
-            // Clear requests action
-            var clear_requests_action = new SimpleAction("clear-requests", null);
-            clear_requests_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.clear_requests();
-                }
-            });
-            this.add_action(clear_requests_action);
-            this.set_accels_for_action("app.clear-requests", {"<primary>l"});
-            
-            // Copy URL action
+            this._add_action("quit", (a, p) => this._quit_application(), "<primary>q");
+            this._add_action("about", (a, p) => this._on_about_action(), "F1");
+            this._add_action("preferences", (a, p) => this._on_preferences_action(), "<primary>comma");
+            this._add_action("toggle-mcp", (a, p) => this._toggle_mcp_server(), "<primary><shift>m");
+            this._add_action("clear-requests", (a, p) => {
+                if (this.window != null) this.window.clear_requests();
+            }, "<primary>l");
+
             this.copy_url_action = new SimpleAction("copy-url", null);
             this.copy_url_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.copy_tunnel_url();
-                }
+                if (this.window != null) this.window.copy_tunnel_url();
             });
             this.add_action(this.copy_url_action);
             this.set_accels_for_action("app.copy-url", {"<primary>u"});
-            
-            // Initially disable copy URL action until tunnel is running
             this.copy_url_action.set_enabled(false);
-            
-            // Toggle tunnel action
-            var toggle_tunnel_action = new SimpleAction("toggle-tunnel", null);
-            toggle_tunnel_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.toggle_tunnel();
-                }
-            });
-            this.add_action(toggle_tunnel_action);
-            this.set_accels_for_action("app.toggle-tunnel", {"<primary>t"});
-            
-            // Refresh action
-            var refresh_action = new SimpleAction("refresh", null);
-            refresh_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.refresh_ui();
-                }
-            });
-            this.add_action(refresh_action);
-            this.set_accels_for_action("app.refresh", {"F5"});
 
-            // Mock response action
-            var mock_response_action = new SimpleAction("mock-response", null);
-            mock_response_action.activate.connect(() => {
-                this._on_mock_response_action();
-            });
-            this.add_action(mock_response_action);
-            this.set_accels_for_action("app.mock-response", {"<primary>m"});
-            
-            // Toggle fullscreen action
-            var fullscreen_action = new SimpleAction("toggle-fullscreen", null);
-            fullscreen_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.toggle_fullscreen();
-                }
-            });
-            this.add_action(fullscreen_action);
-            this.set_accels_for_action("app.toggle-fullscreen", {"F11"});
-            
-            // View history action
-            var view_history_action = new SimpleAction("view-history", null);
-            view_history_action.activate.connect(() => {
-                if (this.window != null) {
-                    this.window.view_history();
-                }
-            });
-            this.add_action(view_history_action);
-            this.set_accels_for_action("app.view-history", {"<primary>h"});
-            this.set_accels_for_action("app.about", {"F1"});
-
-            // Statistics action
-            var stats_action = new SimpleAction("statistics", null);
-            stats_action.activate.connect(() => {
-                if (this.window != null) {
-                    var dialog = new StatisticsDialog(this.storage);
-                    dialog.present(this.window);
-                }
-            });
-            this.add_action(stats_action);
-            this.set_accels_for_action("app.statistics", {"<primary><shift>s"});
-
-            // Templates action
-            var templates_action = new SimpleAction("templates", null);
-            templates_action.activate.connect(() => {
+            this._add_action("toggle-tunnel", (a, p) => {
+                if (this.window != null) this.window.toggle_tunnel();
+            }, "<primary>t");
+            this._add_action("refresh", (a, p) => {
+                if (this.window != null) this.window.refresh_ui();
+            }, "F5");
+            this._add_action("mock-response", (a, p) => this._on_mock_response_action(), "<primary>m");
+            this._add_action("toggle-fullscreen", (a, p) => {
+                if (this.window != null) this.window.toggle_fullscreen();
+            }, "F11");
+            this._add_action("view-history", (a, p) => {
+                if (this.window != null) this.window.view_history();
+            }, "<primary>h");
+            this._add_action("statistics", (a, p) => {
+                if (this.window != null) new StatisticsDialog(this.storage).present(this.window);
+            }, "<primary><shift>s");
+            this._add_action("templates", (a, p) => {
                 if (this.window != null) {
                     var dialog = new TemplatesDialog(this.storage, this.server.get_port());
                     dialog.notify_message.connect((msg) => this.window.show_toast(msg));
                     dialog.present(this.window);
                 }
-            });
-            this.add_action(templates_action);
-            this.set_accels_for_action("app.templates", {"<primary><shift>t"});
+            }, "<primary><shift>t");
         }
 
         private void _apply_forwarding_settings() {
@@ -243,6 +243,115 @@ namespace Sonar {
                 this.settings.get_int("retention-days"),
                 this.settings.get_int("retention-max-count")
             );
+        }
+
+        private void _connect_tray_signals() {
+            this.tray_manager.toggle_window_requested.connect(() => {
+                if (this.window != null && this.window.visible) {
+                    if (!this.app_held) { this.hold(); this.app_held = true; }
+                    this.window.set_visible(false);
+                } else {
+                    this.activate();
+                }
+            });
+            this.tray_manager.toggle_tunnel_requested.connect(() => {
+                if (this.window != null) this.window.toggle_tunnel();
+            });
+            this.tray_manager.copy_tunnel_url_requested.connect(() => {
+                string? url = this.tunnel_manager.get_public_url();
+                if (url != null) this._copy_text_clipboard(url);
+            });
+            this.tray_manager.provider_selected.connect((pid) => {
+                if (!this.tunnel_manager.is_active()) {
+                    this.tunnel_manager.set_active_provider(pid);
+                }
+            });
+            this.tray_manager.toggle_mcp_requested.connect(this._toggle_mcp_server);
+            this.tray_manager.copy_mcp_url_requested.connect(() => {
+                this._copy_text_clipboard(this.mcp_http_server.get_endpoint_url());
+            });
+            this.tray_manager.preferences_requested.connect(() => {
+                this.activate();
+                this._on_preferences_action();
+            });
+            this.tray_manager.quit_requested.connect(this._quit_application);
+        }
+
+        private void _copy_text_clipboard(string text) {
+            var display = Gdk.Display.get_default();
+            if (display != null) display.get_clipboard().set_text(text);
+        }
+
+        private bool _on_window_close_request() {
+            if (this.is_quitting) return false;
+            bool run_bg = this.settings != null ? this.settings.get_boolean("run-in-background") : true;
+            if (!run_bg) {
+                this._quit_application();
+                return false;
+            }
+            if (!this.app_held) { this.hold(); this.app_held = true; }
+            if (this.window != null) this.window.set_visible(false);
+            if (this.tray_manager != null) this.tray_manager.set_window_visible(false);
+            return true;
+        }
+
+        private void _quit_application() {
+            this.is_quitting = true;
+            if (this.app_held) { this.release(); this.app_held = false; }
+            if (this.tray_manager != null) this.tray_manager.stop();
+            this.quit();
+        }
+
+        private void _init_mcp_server() {
+            this.mcp_http_server.status_changed.connect(() => {
+                Idle.add(() => {
+                    if (this.window != null) {
+                        this.window.update_mcp_menu_label(this.mcp_http_server.is_running);
+                    }
+                    return Source.REMOVE;
+                });
+            });
+            if (this.settings == null) return;
+            this.mcp_http_server.read_only = this.settings.get_boolean("mcp-read-only");
+            this.mcp_http_server.redact_default = this.settings.get_boolean("redaction-enabled");
+            if (this.settings.get_boolean("mcp-autostart")) {
+                this._start_mcp_server(false);
+            }
+        }
+
+        private void _on_mcp_port_settings_changed() {
+            if (this.mcp_http_server.is_running) {
+                this._start_mcp_server(true);
+            }
+        }
+
+        private void _start_mcp_server(bool notify_toast) {
+            int mcp_port = this.settings != null ? this.settings.get_int("mcp-port") : 8765;
+            int webhook_port = this.server.get_is_running()
+                ? this.server.get_port()
+                : (this.settings != null ? this.settings.get_int("forwarded-port") : 8000);
+            try {
+                this.mcp_http_server.start(mcp_port, webhook_port);
+                if (notify_toast && this.window != null && this.window.visible) {
+                    this.window.show_toast(@"MCP server listening on $(this.mcp_http_server.get_endpoint_url())");
+                }
+            } catch (Error e) {
+                warning("Failed to start local MCP server on port %d: %s", mcp_port, e.message);
+                if (this.window != null && this.window.visible) {
+                    this.window.show_toast(@"MCP server unavailable: $(e.message)");
+                }
+            }
+        }
+
+        private void _toggle_mcp_server() {
+            if (this.mcp_http_server.is_running) {
+                this.mcp_http_server.stop();
+                if (this.window != null && this.window.visible) {
+                    this.window.show_toast(_("MCP server stopped"));
+                }
+            } else {
+                this._start_mcp_server(true);
+            }
         }
 
         private void _restart_server_on_configured_port() {
@@ -361,7 +470,9 @@ namespace Sonar {
         
         private void _on_preferences_action() {
             if (this.window != null) {
-                var preferences = new PreferencesDialog(this.window, this.tunnel_manager, this.server, this.storage);
+                var preferences = new PreferencesDialog(
+                    this.window, this.tunnel_manager, this.server, this.storage, this.mcp_http_server
+                );
                 preferences.present(this.window);
             }
         }

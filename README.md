@@ -11,9 +11,9 @@ A modern desktop webhook inspector for developers.
 
 </div>
 
-## 🎉 Version 3.0.0 - Webhook Workbench, Multi-Tunnels & CLI/MCP
+## 🎉 Version 3.0.0 - Webhook Workbench, Multi-Tunnels & Built-in MCP
 
-**Sonar 3.0.0** transforms Sonar into a full local-first webhook workbench with zero-signup tunnels, rule-based mocking, schema codegen, privacy redaction, WebSocket/SSE capture, and a headless CLI/MCP automation server.
+**Sonar 3.0.0** transforms Sonar into a full local-first webhook workbench with zero-signup tunnels, rule-based mocking, schema codegen, privacy redaction, WebSocket/SSE capture, system tray background operation, and a built-in local MCP server.
 
 ### 🆕 What's New in 3.0.0
 
@@ -21,7 +21,7 @@ A modern desktop webhook inspector for developers.
 - **Pluggable Tunnel Providers**: Zero-account **Cloudflare** (`cloudflared`), **ngrok** with static domains/regions/profiles, sandboxed **Tailscale Funnel** (with browser sign-in and auth key support), offline **Local / LAN Only** mode, and a header-bar provider switcher.
 - **Mock & Chaos Engine**: Ordered conditional rules, dynamic payload interpolation, async response delays, and failure-then-success retry sequences.
 - **Path-Based Forwarding & Schema Codegen**: Forward `/stripe/*` or custom globs to distinct local ports with response/latency inspection, detect JSON schema drift, and generate TypeScript, Python, Go, Rust, or Vala types.
-- **Headless CLI & Local MCP Server (`sonar-cli`)**: Capture, replay, export, run CI webhook assertions (`sonar-cli assert`), and expose captured traffic over stdio MCP (`sonar-cli mcp`).
+- **Built-in Local MCP Server & System Tray**: Expose 20 MCP tools (webhook search/wait/diff/signature verification, forwarding inspection, mock/chaos rules, replay/ad-hoc send, schema/codegen, tunnel provider switching/configuration/start/stop, and secret redaction) over localhost Streamable HTTP (`http://127.0.0.1:8765/mcp`, toggled via `Ctrl+Shift+M`), and keep tunnels and MCP active with **Run / Start in Background** (`--background`) and system tray controls.
 - **Privacy, Collections & Protocols**: Sensitive data redaction mode, named collections & tags, automatic history retention (preserving starred items), configurable background notifications, Light/Dark/System themes, and WebSocket/SSE inspection.
 
 For detailed release notes and version history, see [CHANGELOG.md](CHANGELOG.md).
@@ -85,18 +85,22 @@ flatpak run io.github.tobagin.sonar.Devel
 2.  **Configure**: Copy the generated endpoint URL into your webhook provider or local test client.
 3.  **Inspect**: Watch HTTP, WebSocket (`/ws`), and SSE requests arrive in real-time with automatic signature checks and payload decoding.
 
-### Headless CLI & MCP Server (`sonar-cli`)
+### Local MCP Server & Background Mode
 
-```bash
-# Capture webhooks headless for 10s and export to JSON
-sonar-cli capture --port 8080 --duration 10s --export hooks.json
+Sonar includes a built-in, localhost-only Streamable HTTP MCP server (`127.0.0.1:8765/mcp` by default) exposing 20 tools for request search/wait/diff/signature verification, forwarding status, mock/chaos rules, replay and ad-hoc HTTP sends, JSON Schema & typed codegen, tunnel provider switching/configuration/start/stop, and secret redaction. Start or stop it from the main menu (**Start MCP Server** / **Stop MCP Server**), the system tray menu, `Ctrl+Shift+M`, or **Preferences -> MCP**:
 
-# Verify captured webhooks in CI scripts
-sonar-cli assert --file hooks.json --min-count 1 --method POST --path "/webhooks/*"
-
-# Start a local JSON-RPC 2.0 MCP server for coding agents
-sonar-cli mcp
+```json
+{
+  "mcpServers": {
+    "sonar": {
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}
 ```
+
+- Enable **Start MCP on Startup** in **Preferences -> MCP**, customize its port, switch on **Read-Only Mode**, inspect live tool invocations, and copy the client configuration snippet in one click.
+- **Run in Background** (enabled by default in **Preferences -> Desktop**) minimizes Sonar to the system tray when closing the window so active tunnels and the MCP endpoint stay online while you work. Enable **Start in Background** (or launch with `--background`) to start directly in the system tray, and use tray actions or `Ctrl+Q` / **Quit** to exit completely.
 
 ### Mocking Responses
 
@@ -107,6 +111,7 @@ sonar-cli mcp
 ### Keyboard Shortcuts
 
 - `Ctrl+T` - Start/Stop Tunnel
+- `Ctrl+Shift+M` - Start/Stop MCP Server
 - `Ctrl+U` - Copy Public URL
 - `Ctrl+L` - Clear Requests
 - `Ctrl+H` - Toggle History

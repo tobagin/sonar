@@ -1,14 +1,14 @@
 # Project Context
 
 ## Purpose
-Sonar is a modern desktop webhook inspector for developers. It provides a native GTK4/Libadwaita application and headless `sonar-cli` companion for capturing, inspecting, mocking, replaying, and forwarding webhook requests during development.
+Sonar is a modern desktop webhook inspector for developers. It provides a native GTK4/Libadwaita application with a built-in localhost Streamable HTTP MCP server and system tray background mode for capturing, inspecting, mocking, replaying, and forwarding webhook requests during development.
 
 **Key Goals:**
 - Simplify webhook debugging and testing during development
 - Support pluggable public tunnel providers (`ngrok`, `cloudflared`, `tailscale`) plus local/LAN capture
 - Offer real-time webhook capture with syntax-highlighted inspection, provider detection, and signature verification
 - Deliver a native GNOME experience with modern GTK4 and Libadwaita
-- Support rule-based mocking, editable request replay, schema inference, codegen, and CLI/MCP automation
+- Support rule-based mocking, editable request replay, schema inference, codegen, and a built-in localhost Streamable HTTP MCP server + system tray background mode
 
 ## Tech Stack
 
@@ -30,8 +30,7 @@ Sonar is a modern desktop webhook inspector for developers. It provides a native
 **Architecture Separation (`src/meson.build`):**
 - **`libsonar-core`**: Headless static library containing models, managers, tunnel providers, validation/export/import/signature/schema utilities (no GTK dependency)
 - **`libsonar-ui`**: Desktop UI library depending on `libsonar-core`, GTK4, Libadwaita, and GtkSourceView 5 (`MainWindow`, components, dialogs, row/inspector widgets)
-- **`sonar`**: Desktop GTK4/Libadwaita application binary
-- **`sonar-cli`**: Headless CLI & local MCP server binary built on `libsonar-core`
+- **`sonar`**: Desktop GTK4/Libadwaita application binary with built-in localhost HTTP MCP server and system tray integration
 
 **Distribution:**
 - **Flatpak** - Primary distribution method (sandboxed via Flathub)
@@ -43,7 +42,7 @@ Sonar is a modern desktop webhook inspector for developers. It provides a native
 ### Code Style
 - **File Size Limit**: No Vala source file should exceed 500 lines of code
 - **Compiler Hygiene**: Builds MUST compile with zero Vala compiler warnings
-- **Modular Organization**: Code organized by feature/responsibility in `src/models/`, `src/managers/`, `src/components/`, `src/dialogs/`, `src/utils/`, and `src/cli/`
+- **Modular Organization**: Code organized by feature/responsibility in `src/models/`, `src/managers/`, `src/components/`, `src/dialogs/`, and `src/utils/`
 - **Naming**: Follow `openspec/specs/vala-naming` (PascalCase filenames matching primary class, `snake_case` methods, `PascalCase` classes)
 - **Documentation**: Public methods and classes should have doc comments
 - **UI Files**: Use Blueprint (`.blp`) files in `data/ui/`, compiled via `data/ui/meson.build`

@@ -144,12 +144,13 @@ namespace Sonar {
         }
 
         public void select_provider(string provider_id) {
-            if (provider_id == this.tunnel_manager.get_active_provider_id()) {
+            if (this.tunnel_manager.is_active() || this.start_cancellable != null) {
                 this._sync_provider_switcher();
                 return;
             }
-            if (this.start_cancellable != null) {
-                this.start_cancellable.cancel();
+            if (provider_id == this.tunnel_manager.get_active_provider_id()) {
+                this._sync_provider_switcher();
+                return;
             }
             this.pending_auth_url = null;
             this.tunnel_manager.set_active_provider(provider_id);
@@ -158,11 +159,17 @@ namespace Sonar {
 
         private void _sync_provider_switcher() {
             var provider = this.tunnel_manager.get_active_provider();
+            bool locked = this.tunnel_manager.is_active() || this.start_cancellable != null;
             if (this.provider_menu_button != null) {
                 this.provider_menu_button.set_label(provider.get_display_name());
+                this.provider_menu_button.set_sensitive(!locked);
+                this.provider_menu_button.set_tooltip_text(
+                    locked ? _("Stop the active tunnel to switch providers") : _("Switch Tunnel Provider")
+                );
             }
             if (this.provider_action != null) {
                 this.provider_action.set_state(new Variant.string(provider.get_provider_id()));
+                this.provider_action.set_enabled(!locked);
             }
         }
 
@@ -354,9 +361,8 @@ namespace Sonar {
             this.setup_token_button.set_visible(needs_setup && !operation_pending);
             this.start_tunnel_container.set_visible(!needs_setup && !tunnel_active);
             bool is_local = provider.get_provider_id() == "local";
-            this.start_tunnel_button.set_label(
-                is_local ? _("Start Endpoint") : _("Start Tunnel")
-            );
+            string start_label = is_local ? _("Start Endpoint") : _("Start Tunnel");
+            this.start_tunnel_button.set_label(start_label);
             string stop_label = is_local ? _("Stop Endpoint") : _("Stop Tunnel");
             this.stop_tunnel_button.set_label(stop_label);
             this.copy_url_button.set_visible(tunnel_active && tunnel_status.public_url != null);
@@ -404,6 +410,15 @@ namespace Sonar {
             } else if (tunnel_status.error != null) {
                 this.status_banner.set_title(@"$(provider.get_display_name()) error: $(tunnel_status.error)");
                 this.status_banner.set_button_label(_("Retry"));
+                this.status_banner.set_revealed(true);
+                this.url_label.set_label("");
+                this.url_label.set_visible(false);
+            } else if (has_requests && !operation_pending && !tailscale_checking) {
+                string stopped_title = is_local
+                    ? _("Local endpoint stopped")
+                    : @"Tunnel stopped · $(provider.get_display_name())";
+                this.status_banner.set_title(stopped_title);
+                this.status_banner.set_button_label(start_label);
                 this.status_banner.set_revealed(true);
                 this.url_label.set_label("");
                 this.url_label.set_visible(false);

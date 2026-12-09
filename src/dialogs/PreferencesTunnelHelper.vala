@@ -30,6 +30,7 @@ namespace Sonar {
         private bool dialog_closed = false;
         private ulong profiles_sig_id = 0;
         private ulong ts_auth_sig_id = 0;
+        private ulong status_sig_id = 0;
 
         public PreferencesTunnelHelper(
             Adw.PreferencesDialog dialog,
@@ -75,7 +76,7 @@ namespace Sonar {
 
         private void _connect_signals() {
             this.provider_combo_row.notify["selected"].connect(() => {
-                if (this.initializing) return;
+                if (this.initializing || this.tunnel_manager.is_active()) return;
                 uint idx = this.provider_combo_row.get_selected();
                 if (idx < PROVIDER_IDS.length) {
                     this.tunnel_manager.set_active_provider(PROVIDER_IDS[idx]);
@@ -95,6 +96,16 @@ namespace Sonar {
                 }
             });
 
+            this.status_sig_id = this.tunnel_manager.status_changed.connect((st) => {
+                Idle.add(() => {
+                    if (!this.dialog_closed) {
+                        this.refresh_provider_details();
+                        this._reload_profiles();
+                    }
+                    return Source.REMOVE;
+                });
+            });
+
             var ts_prov = this.tunnel_manager.get_provider("tailscale") as TailscaleProvider;
             if (ts_prov != null) {
                 this.ts_auth_sig_id = ts_prov.auth_state_changed.connect((st) => {
@@ -109,6 +120,10 @@ namespace Sonar {
                 if (this.profiles_sig_id != 0) {
                     this.tunnel_manager.disconnect(this.profiles_sig_id);
                     this.profiles_sig_id = 0;
+                }
+                if (this.status_sig_id != 0) {
+                    this.tunnel_manager.disconnect(this.status_sig_id);
+                    this.status_sig_id = 0;
                 }
                 if (ts_prov != null && this.ts_auth_sig_id != 0) {
                     ts_prov.disconnect(this.ts_auth_sig_id);
@@ -153,6 +168,12 @@ namespace Sonar {
 
             var provider = this.tunnel_manager.get_active_provider();
             string pid = provider.get_provider_id();
+            bool tunnel_active = this.tunnel_manager.is_active();
+
+            this.provider_combo_row.set_sensitive(!tunnel_active);
+            this.provider_combo_row.set_subtitle(
+                tunnel_active ? _("Stop the active tunnel to switch providers") : _("Tunneling backend for local ports")
+            );
 
             this._update_configure_row(pid);
 
@@ -230,6 +251,7 @@ namespace Sonar {
             }
 
             string active_id = this.tunnel_manager.get_active_profile_id();
+            bool tunnel_active = this.tunnel_manager.is_active();
             foreach (var profile in profiles) {
                 var row = new Adw.ActionRow();
                 row.set_title(profile.name);
@@ -238,8 +260,13 @@ namespace Sonar {
 
                 var use_btn = new Button.with_label(profile.id == active_id ? _("Active") : _("Use"));
                 use_btn.set_valign(Align.CENTER);
+                use_btn.set_sensitive(!tunnel_active);
+                if (tunnel_active) {
+                    use_btn.set_tooltip_text(_("Stop the active tunnel to switch profiles"));
+                }
                 if (profile.id == active_id) use_btn.add_css_class("suggested-action");
                 use_btn.clicked.connect(() => {
+                    if (this.tunnel_manager.is_active()) return;
                     this.tunnel_manager.set_active_profile_id(profile.id);
                     this._load_state();
                 });

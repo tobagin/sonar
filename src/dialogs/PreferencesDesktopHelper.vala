@@ -21,6 +21,8 @@ namespace Sonar {
         private GLib.Settings? settings;
 
         private unowned Adw.ComboRow color_scheme_row;
+        private unowned Adw.SwitchRow run_in_background_switch;
+        private unowned Adw.SwitchRow start_in_background_switch;
         private unowned Adw.SwitchRow redaction_default_switch;
         private unowned Adw.SwitchRow notifications_enabled_switch;
         private unowned Adw.ComboRow notifications_method_row;
@@ -39,6 +41,8 @@ namespace Sonar {
             RequestStorage? storage,
             GLib.Settings? settings,
             Adw.ComboRow color_scheme_row,
+            Adw.SwitchRow run_in_background_switch,
+            Adw.SwitchRow start_in_background_switch,
             Adw.SwitchRow redaction_default_switch,
             Adw.SwitchRow notifications_enabled_switch,
             Adw.ComboRow notifications_method_row,
@@ -54,6 +58,8 @@ namespace Sonar {
             this.storage = storage;
             this.settings = settings;
             this.color_scheme_row = color_scheme_row;
+            this.run_in_background_switch = run_in_background_switch;
+            this.start_in_background_switch = start_in_background_switch;
             this.redaction_default_switch = redaction_default_switch;
             this.notifications_enabled_switch = notifications_enabled_switch;
             this.notifications_method_row = notifications_method_row;
@@ -78,6 +84,10 @@ namespace Sonar {
                         break;
                     }
                 }
+                this.settings.bind("run-in-background", this.run_in_background_switch, "active", SettingsBindFlags.DEFAULT);
+                if (this.settings.settings_schema.has_key("start-in-background")) {
+                    this.settings.bind("start-in-background", this.start_in_background_switch, "active", SettingsBindFlags.DEFAULT);
+                }
                 this.settings.bind("redaction-enabled", this.redaction_default_switch, "active", SettingsBindFlags.DEFAULT);
                 this.settings.bind("notifications-enabled", this.notifications_enabled_switch, "active", SettingsBindFlags.DEFAULT);
                 this.settings.bind("notifications-path-filter", this.notifications_path_entry, "text", SettingsBindFlags.DEFAULT);
@@ -92,6 +102,9 @@ namespace Sonar {
                     }
                 }
             }
+            this.run_in_background_switch.bind_property(
+                "active", this.start_in_background_switch, "sensitive", BindingFlags.SYNC_CREATE
+            );
             this._reload_collections();
         }
 

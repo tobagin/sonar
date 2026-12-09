@@ -123,7 +123,7 @@ namespace Sonar {
             }
         }
 
-        private static void _collect_object_model(
+        private static string _collect_object_model(
             Json.Object obj,
             string model_name,
             Gee.ArrayList<CodeGenModel> models,
@@ -149,6 +149,7 @@ namespace Sonar {
                 var node = obj.get_member(key);
                 model.fields.add(_inspect_field(key, node, models, used_names));
             }
+            return unique_name;
         }
 
         private static CodeGenField _inspect_field(
@@ -160,8 +161,8 @@ namespace Sonar {
             switch (node.get_node_type()) {
                 case Json.NodeType.OBJECT:
                     string child_name = _to_pascal(key);
-                    _collect_object_model(node.get_object(), child_name, models, used_names);
-                    return new CodeGenField(key, "object", false, models.get(models.size - 1).name);
+                    string actual_name = _collect_object_model(node.get_object(), child_name, models, used_names);
+                    return new CodeGenField(key, "object", false, actual_name);
                 case Json.NodeType.ARRAY:
                     var arr = node.get_array();
                     if (arr.get_length() == 0) {
@@ -170,8 +171,8 @@ namespace Sonar {
                     var first = arr.get_element(0);
                     if (first.get_node_type() == Json.NodeType.OBJECT) {
                         string elem_name = _to_pascal(_singularize(key));
-                        _collect_object_model(first.get_object(), elem_name, models, used_names);
-                        return new CodeGenField(key, "object", true, models.get(models.size - 1).name);
+                        string actual_name = _collect_object_model(first.get_object(), elem_name, models, used_names);
+                        return new CodeGenField(key, "object", true, actual_name);
                     }
                     var scalar = _inspect_scalar(first);
                     return new CodeGenField(key, scalar, true);

@@ -111,5 +111,30 @@
       <summary>Maximum stored history items</summary>
       <description>Maximum number of requests retained in history.json</description>
     </key>
+    <key name="mcp-autostart" type="b">
+      <default>false</default>
+      <summary>Start MCP server on startup</summary>
+      <description>Automatically start the local Streamable HTTP MCP server when Sonar launches</description>
+    </key>
+    <key name="mcp-port" type="i">
+      <default>8765</default>
+      <summary>Local MCP server port</summary>
+      <description>Loopback port for the local Streamable HTTP MCP server</description>
+    </key>
+    <key name="mcp-read-only" type="b">
+      <default>false</default>
+      <summary>MCP read-only mode</summary>
+      <description>Restrict MCP agents to read-only inspection and code generation tools</description>
+    </key>
+    <key name="run-in-background" type="b">
+      <default>true</default>
+      <summary>Run in background</summary>
+      <description>Keep Sonar running in the system tray when closing the window</description>
+    </key>
+    <key name="start-in-background" type="b">
+      <default>false</default>
+      <summary>Start in background</summary>
+      <description>Launch Sonar minimized to the system tray when Run in Background is enabled</description>
+    </key>
   </schema>
 </schemalist>

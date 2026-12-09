@@ -18,6 +18,7 @@ namespace Sonar {
         [GtkChild] private unowned Button header_history_button;
         [GtkChild] private unowned Button history_button;
         [GtkChild] private unowned Button stop_tunnel_button;
+        [GtkChild] private unowned MenuButton primary_menu_button;
         [GtkChild] private unowned MenuButton provider_menu_button;
         [GtkChild] private unowned Adw.Banner status_banner;
         [GtkChild] private unowned Adw.Banner stop_tunnel_banner;
@@ -239,10 +240,6 @@ namespace Sonar {
                 });
             });
 
-            this.close_request.connect(() => {
-                this.application.quit();
-                return false;
-            });
             this._setup_window_actions();
         }
 
@@ -314,8 +311,9 @@ namespace Sonar {
         }
 
         private void _open_preferences() {
-            var preferences = new PreferencesDialog(this, this.tunnel_manager, this.server, this.storage);
-            preferences.present(this);
+            if (this.application != null) {
+                this.application.activate_action("preferences", null);
+            }
         }
 
         private void _on_request_added(WebhookRequest request) {
@@ -436,14 +434,22 @@ namespace Sonar {
 
         public void toggle_tunnel() { this.tunnel_controller.toggle_tunnel(); }
 
-        public void refresh_ui() {
-            this._update_ui_state();
-            this.tunnel_controller.update_ui_state();
-        }
+        public void refresh_ui() { this._update_ui_state(); this.tunnel_controller.update_ui_state(); }
+        public void toggle_fullscreen() { if (this.is_fullscreen()) this.unfullscreen(); else this.fullscreen(); }
 
-        public void toggle_fullscreen() {
-            if (this.is_fullscreen()) this.unfullscreen();
-            else this.fullscreen();
+        public void update_mcp_menu_label(bool running) {
+            var root = this.primary_menu_button.get_menu_model() as GLib.Menu;
+            if (root == null) return;
+            for (int i = 0; i < root.get_n_items(); i++) {
+                var sec = root.get_item_link(i, GLib.Menu.LINK_SECTION) as GLib.Menu;
+                if (sec == null || sec.get_n_items() == 0) continue;
+                var act = sec.get_item_attribute_value(0, GLib.Menu.ATTRIBUTE_ACTION, VariantType.STRING);
+                if (act != null && act.get_string() == "app.toggle-mcp") {
+                    sec.remove(0);
+                    sec.append(running ? _("Stop _MCP Server") : _("Start _MCP Server"), "app.toggle-mcp");
+                    return;
+                }
+            }
         }
 
         public void view_history() {
@@ -456,42 +462,27 @@ namespace Sonar {
         }
 
         public void export_requests(bool default_history = false) {
-            var dialog = new ExportDialog(
-                this.storage, this.filter_manager.get_filtered_requests(), default_history
-            );
+            var dialog = new ExportDialog(this.storage, this.filter_manager.get_filtered_requests(), default_history);
             dialog.notify_message.connect((msg) => this.show_toast(msg));
             dialog.present(this);
         }
 
-        public void import_history() {
-            this.history_view.import_history();
-        }
-
-        public void delete_from_history(string request_id) {
-            this.history_view.show_delete_item_confirmation(request_id);
-        }
+        public void import_history() { this.history_view.import_history(); }
+        public void delete_from_history(string request_id) { this.history_view.show_delete_item_confirmation(request_id); }
+        public SignatureProfileManager get_signature_manager() { return this.server.signature_manager; }
 
         public void on_request_starred_changed(WebhookRequest request) {
             this.storage.update_starred_status(request);
             this.filter_manager.apply_filters();
             var cur = this.requests_inspector.get_current_request();
-            if (cur != null && cur.id == request.id) {
-                this.requests_inspector.refresh_star_state();
-            }
+            if (cur != null && cur.id == request.id) this.requests_inspector.refresh_star_state();
             var hcur = this.history_inspector.get_current_request();
-            if (hcur != null && hcur.id == request.id) {
-                this.history_inspector.refresh_star_state();
-            }
+            if (hcur != null && hcur.id == request.id) this.history_inspector.refresh_star_state();
         }
 
         public void save_request_as_template(WebhookRequest request, string name, string description) {
-            var template = new RequestTemplate.from_request(request, name, description);
-            this.storage.add_template(template);
+            this.storage.add_template(new RequestTemplate.from_request(request, name, description));
             this.show_toast(@"Template '$(name)' saved successfully");
-        }
-
-        public SignatureProfileManager get_signature_manager() {
-            return this.server.signature_manager;
         }
     }
 }

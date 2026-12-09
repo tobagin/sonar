@@ -90,7 +90,7 @@ namespace Sonar {
             notes.append("<li><b>Workbench Inspector:</b> Adaptive split view with syntax highlighting, JSON tree, JWT/form decoder, editable replay, and schema/codegen</li>");
             notes.append("<li><b>Pluggable Tunnels:</b> Cloudflare, ngrok domains/profiles, Tailscale Funnel, and Local/LAN mode</li>");
             notes.append("<li><b>Mock &amp; Chaos Rules:</b> Ordered rule matching, dynamic templates, async delays, and retry chaos counters</li>");
-            notes.append("<li><b>Automation &amp; Privacy:</b> sonar-cli with MCP server, privacy redaction, collections/tags, WebSocket/SSE capture, and Light/Dark themes</li>");
+            notes.append("<li><b>Local MCP &amp; Tray:</b> Built-in localhost HTTP MCP server, system tray background mode, privacy redaction, collections/tags, WebSocket/SSE capture, and Light/Dark themes</li>");
             notes.append("</ul>");
             return notes.str;
         }

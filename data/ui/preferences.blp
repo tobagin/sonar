@@ -248,6 +248,22 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
     }
 
     Adw.PreferencesGroup {
+      title: "Background";
+
+      Adw.SwitchRow run_in_background_switch {
+        title: "Run in Background";
+        subtitle: "Keep Sonar in the system tray when closing the window";
+        active: true;
+      }
+
+      Adw.SwitchRow start_in_background_switch {
+        title: "Start in Background";
+        subtitle: "Launch minimized to the system tray";
+        active: false;
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: "Desktop Notifications";
 
       Adw.SwitchRow notifications_enabled_switch {
@@ -361,6 +377,136 @@ template $SonarPreferencesDialog : Adw.PreferencesDialog {
             "flat",
           ]
         }
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    name: "mcp";
+    title: "MCP";
+    icon-name: "network-server-symbolic";
+
+    Adw.PreferencesGroup {
+      title: "Local MCP Server";
+
+      Adw.SwitchRow mcp_autostart_switch {
+        title: "Start MCP on Startup";
+        subtitle: "Automatically start the local MCP server when Sonar launches";
+      }
+
+      Adw.ActionRow mcp_status_row {
+        title: "Status";
+        subtitle: "Localhost only — never exposed via tunnels";
+
+        [suffix]
+        Label mcp_status_label {
+          label: "Stopped";
+          halign: end;
+          valign: center;
+
+          styles [
+            "heading",
+            "dim-label",
+          ]
+        }
+
+        [suffix]
+        Button mcp_toggle_button {
+          icon-name: "media-playback-start-symbolic";
+          tooltip-text: "Start MCP Server";
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.ActionRow {
+        title: "Port";
+        subtitle: "Separate from webhook port (default: 8765)";
+
+        [suffix]
+        SpinButton mcp_port_spin {
+          valign: center;
+          adjustment: Adjustment {
+            lower: 1024;
+            upper: 65535;
+            step-increment: 1;
+          };
+        }
+      }
+
+      Adw.SwitchRow mcp_readonly_switch {
+        title: "Read-Only Mode";
+        subtitle: "Restrict agents to read-only inspection tools";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Client Connection";
+
+      Adw.ActionRow mcp_endpoint_row {
+        title: "HTTP Endpoint";
+        subtitle: "http://127.0.0.1:8765/mcp";
+
+        [suffix]
+        Button mcp_copy_url_button {
+          icon-name: "edit-copy-symbolic";
+          tooltip-text: "Copy HTTP Endpoint URL";
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Adw.ActionRow {
+        title: "HTTP Client Config";
+        subtitle: "Copy JSON snippet for Streamable HTTP clients";
+
+        [suffix]
+        Button mcp_copy_http_config_button {
+          icon-name: "edit-copy-symbolic";
+          tooltip-text: "Copy Streamable HTTP JSON Config";
+          valign: center;
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Recent Tool Activity";
+
+      header-suffix: Button mcp_clear_activity_button {
+        icon-name: "edit-clear-all-symbolic";
+        valign: center;
+        tooltip-text: "Clear Recent Activity";
+
+        styles [
+          "flat",
+        ]
+      };
+
+      ListBox mcp_activity_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Available Tools";
+
+      Adw.ExpanderRow mcp_tools_expander {
+        title: "Exposed MCP Tools";
+        subtitle: "20 tools available";
       }
     }
   }
